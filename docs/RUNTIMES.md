@@ -12,6 +12,17 @@ An agent picks a **runtime** (the CLI that actually runs it) and a **provider + 
 
 Anthropic does not allow Claude Pro/Max subscriptions to be used through third-party tools. OpenCode removed Claude subscription support in February 2026. For agents that should use a Claude subscription, Agent Hub runs the official `claude` CLI in headless mode (`claude-code` runtime).
 
+## How `opencode` is run
+
+Each turn runs `opencode run --standalone --format json` (opencode 2.x) in the agent's workspace.
+
+- `OPENCODE_CONFIG_DIR` points at `agents/<name>/opencode/`. It replaces the user's own `~/.config/opencode`, so personal MCP servers, instructions and custom providers are not visible to agents. Logins still work.
+- Skills found elsewhere (such as `~/.agents/skills`) are denied; only granted ones are allowed.
+- opencode also reads `opencode.json`, `.opencode/` and `AGENTS.md` from the workspace and its parent folders, so a project's own config applies to an agent working there.
+- `run` cannot ask for permission: anything set to "ask" is rejected.
+- Text and tool calls arrive once finished, not word by word. Live typing in the UI will need opencode's server API.
+- Stopping the process also stops any command the agent was running.
+
 ## Credentials
 
 - Each runtime keeps its own login (`opencode` → `/connect`, `claude` → its own login).

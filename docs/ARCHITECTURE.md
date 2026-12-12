@@ -17,9 +17,9 @@
 ```
 agent-hub/
   crates/
-    agent-core/     # pure Rust: agent model, registry, linker, runtimes, supervisor
+    agent-core/     # pure Rust: agent model, registry, linker, runtimes, supervisor, SQLite store
     agentctl/       # CLI on top of agent-core (used by you and by the main agent)
-    web/            # Laravel Rust: auth, REST API, SSE streams, SQLite
+    web/            # Laravel Rust: REST API, SSE updates, serves the UI (binary: agent-hub)
   frontend/         # React + Vite + shadcn/ui
   docs/
 ```
@@ -28,7 +28,7 @@ Rule: `agent-core` never depends on `web`. If the web framework changes, only `w
 
 ## Data layout
 
-Default root: `~/.agent-hub/` (configurable).
+Default root: `~/.agent-hub/` (change it with `--home` or `AGENT_HUB_HOME`).
 
 ```
 shared/
@@ -38,10 +38,11 @@ agents/
   <name>/
     agent.yaml             # definition (see below)
     AGENTS.md              # role instructions
-    workspace/             # where the agent works
+    workspace/             # where the agent works, unless agent.yaml names another folder
+    opencode/              # generated: config and skill links for the runtime
 groups/
   <name>.yaml              # members
-hub.db                     # SQLite: messages, sessions, status, activity
+hub.db                     # SQLite: history (messages and tool calls) and sessions
 ```
 
 ### `agent.yaml`
@@ -49,11 +50,22 @@ hub.db                     # SQLite: messages, sessions, status, activity
 ```yaml
 name: sam
 role: Backend developer
+color: sky                 # sky | coral | lilac | moss | rose | mint
 runtime: opencode          # opencode | claude-code | codex (later)
 provider: opencode-go
 model: <model-id>
 skills: [deploy-laravel]
 mcp: [github, postgres]
+workspace: /srv/projects/shop   # optional
+```
+
+### `shared/mcp/<server>.yaml`
+
+```yaml
+type: local                # or: type: remote, with url and headers
+command: [npx, -y, some-mcp-server]
+env:
+  API_TOKEN: ${API_TOKEN}  # read from Agent Hub's environment when the agent runs
 ```
 
 ### `groups/<name>.yaml`
@@ -75,17 +87,43 @@ Loads, creates, updates and deletes agents and groups. Validates `agent.yaml` (u
 ### Runtime trait
 ```rust
 trait Runtime {
-    async fn send(&self, agent: &Agent, message: &str, session: Option<SessionId>)
-        -> Result<EventStream>;   // text deltas, tool calls, done, error
+    fn configure(&self, home: &Home, agent: &Agent) -> Result<()>;
+    fn send(&self, home: &Home, agent: &Agent, message: &str, session: Option<&str>)
+        -> Result<EventStream>;   // session id, text, tool calls, then done or error
+    fn info(&self, home: &Home) -> InfoFuture;   // logged-in providers and models
 }
 ```
 Implementations: `opencode` (first), `claude-code`, later `codex`. See [RUNTIMES.md](RUNTIMES.md).
 
 ### Supervisor
-- One Tokio task and message queue per agent: agents run in parallel, each agent handles its own messages in order.
-- Tracks status: `idle`, `busy`, `error`, `stopped`.
-- Supports stop, restart, and cancelling the current turn.
-- Saves the session id per agent so conversations survive restarts.
+- One queue per agent: agents run in parallel, each agent handles its own messages in order.
+- A lock file per agent keeps that order across processes, for example the hub and `agentctl`.
+- Tracks status: `idle`, `busy`, `error` (last turn failed, still accepts messages), `stopped`. Status is kept in memory, so a restart clears it.
+- Cancel ends the current turn; stop also drops queued messages and refuses new ones until started again.
+- A turn runs to its end even if nobody is watching. Watchers subscribe to live updates, which carry the same entries that are saved to history.
+
+### Store
+- History is a list of entries grouped by turn: user message, agent text, tool calls, then done, error or stopped.
+- Saves the session id per agent and runtime, so conversations survive restarts.
+- Messages still waiting when the program exits stay in history but are not run again.
+
+## Web (`crates/web`)
+
+A thin layer over `agent-core`; it holds no agent logic.
+
+| Route | Purpose |
+|---|---|
+| `GET, POST /api/agents`, `GET, PUT, DELETE /api/agents/{name}` | Manage agents |
+| `GET /api/agents/{name}/history`, `POST .../messages` | Read a chat, send a message |
+| `POST /api/agents/{name}/cancel`, `.../restart`, `.../new-session` | Control an agent |
+| `PUT, DELETE /api/agents/{name}/skills/{skill}`, `.../mcp/{server}` | Grant or remove access |
+| `GET /api/library`, `/api/library/skills/{skill}` | Shared skills and MCP servers |
+| `GET /api/activity`, `/api/runtimes`, `/api/system` | Activity feed and settings |
+| `GET /api/updates` | SSE: entries, status changes and turn endings for all agents |
+
+- The UI loads data once, then applies updates from the one SSE stream. It reloads everything after a reconnect.
+- Turns and edits made by `agentctl` run in another process, so they show up on the next reload, not live.
+- `frontend/dist` is embedded in the binary at build time.
 
 ## Groups
 
@@ -100,19 +138,22 @@ Deletes and access grants (skills, MCP servers) requested by the main agent need
 ## `agentctl` (initial commands)
 
 ```
-agentctl agent create <name> --role ... --runtime ... --provider ... --model ...
+agentctl agent create <name> --role ... --model ... [--runtime --provider --workspace --skills --mcp]
 agentctl agent list
 agentctl agent show <name>
 agentctl agent delete <name>
 agentctl skill link <agent> <skill>      / unlink
 agentctl mcp allow <agent> <server>      / deny
-agentctl chat <agent> "<message>"
-agentctl group create <name> --members a,b
-agentctl group send <name> "<message>"
+agentctl chat <agent> "<message>" [--new]
+agentctl history <agent> [--limit <n>]
+agentctl group create <name> --members a,b     # phase 4
+agentctl group send <name> "<message>"         # phase 4
 ```
 
 ## Security notes
 
-- The UI must not be exposed on a VPS without auth.
-- Each agent works inside its own workspace; runtime permissions are restricted per agent.
+- There is no auth yet, so the hub refuses to start on anything but a loopback address. Phase 5 adds auth.
+- Requests must name `localhost` or a loopback address as the host, and a browser's `Origin` must match it. This stops other websites from driving your agents.
+- Agent replies can't load remote images in the UI; they are shown as links, so a reply can't leak data through an image address.
+- Each agent works inside its own workspace, and its runtime config only contains the skills and MCP servers it was given. This is not a sandbox: file tools are kept inside the workspace, but an agent with a shell can still read and write anything the user running Agent Hub can.
 - Provider credentials stay in each runtime's own credential store; Agent Hub does not store API keys in agent files.

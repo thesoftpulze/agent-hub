@@ -1,0 +1,20 @@
+#!/bin/sh
+case "$1" in
+  auth) echo '[{"id":"opencode-go","name":"OpenCode Go","connections":[]}]'; exit ;;
+  models) printf 'opencode-go/glm\nopencode-go/kimi\n'; exit ;;
+esac
+message=$(cat)
+case "$message" in
+  crash) echo "boom" >&2; exit 3 ;;
+  hang) echo $$ > pid; exec sleep 60 ;;
+  meet\ *)
+    touch here
+    until [ -e "../../${message#meet }/workspace/here" ]; do sleep 0.02; done ;;
+  bad-model)
+    echo '{"type":"error","sessionID":"ses_1","error":{"type":"provider.no-route","message":"Model unavailable"}}'
+    exit 1 ;;
+esac
+echo "not json"
+echo '{"type":"step_start","sessionID":"ses_1","part":{}}'
+echo '{"type":"tool_use","sessionID":"ses_1","part":{"tool":"read","state":{"status":"error","input":{"path":"/x"},"error":"Permission denied"}}}'
+printf '{"type":"text","sessionID":"ses_1","part":{"text":"%s|%s|%s"}}\n' "$message" "$*" "$OPENCODE_CONFIG_DIR"

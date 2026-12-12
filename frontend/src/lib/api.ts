@@ -1,0 +1,135 @@
+export type Status = "idle" | "busy" | "error" | "stopped"
+
+export const colors = ["sky", "coral", "lilac", "moss", "rose", "mint"] as const
+export type Color = (typeof colors)[number]
+
+export type AgentInput = {
+  role: string
+  color: Color
+  runtime: string
+  provider: string
+  model: string
+  workspace?: string | null
+  skills: string[]
+  mcp: string[]
+  instructions: string
+}
+
+export type Agent = Omit<AgentInput, "instructions"> & {
+  name: string
+  status: Status
+}
+
+export type AgentDetails = Agent & {
+  instructions: string
+  workspace_dir: string
+}
+
+export type ToolCall = {
+  name: string
+  input: Record<string, unknown> | null
+  output: string | null
+  diff: string | null
+  error: string | null
+}
+
+export type Entry = {
+  id: number
+  agent: string
+  turn: number
+  created_at: number
+} & (
+  | { kind: "user"; body: string }
+  | { kind: "agent"; body: string }
+  | { kind: "error"; body: string }
+  | { kind: "tool"; body: ToolCall }
+  | { kind: "done" | "stopped" }
+)
+
+export type Update =
+  | ({ type: "entry" } & Entry)
+  | { type: "status"; agent: string; status: Status }
+  | { type: "turn_ended"; agent: string; turn: number }
+
+export type Library = {
+  skills: { name: string; description: string }[]
+  mcp: {
+    name: string
+    transport: "local" | "remote"
+    target: string
+    settings: string[]
+  }[]
+  skills_dir: string
+  mcp_dir: string
+}
+
+export type Runtime = {
+  name: string
+  info: {
+    providers: { id: string; name: string }[]
+    models: { provider: string; name: string }[]
+  } | null
+  error: string | null
+}
+
+export type System = { version: string; home: string }
+
+export type Access = "skills" | "mcp"
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown
+): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: {
+      accept: "application/json",
+      ...(body !== undefined && { "content-type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("Can't reach Agent Hub. Check that it is still running.")
+  })
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as {
+      message?: string
+    } | null
+    throw new Error(error?.message ?? `The request failed (${response.status}).`)
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+const agentPath = (name: string) => `/agents/${encodeURIComponent(name)}`
+
+export const api = {
+  agents: () => request<Agent[]>("GET", "/agents"),
+  agent: (name: string) => request<AgentDetails>("GET", agentPath(name)),
+  createAgent: (name: string, input: AgentInput) =>
+    request<AgentDetails>("POST", "/agents", { name, ...input }),
+  updateAgent: (name: string, input: AgentInput) =>
+    request<AgentDetails>("PUT", agentPath(name), input),
+  deleteAgent: (name: string) => request<void>("DELETE", agentPath(name)),
+  history: (name: string, limit: number) =>
+    request<Entry[]>("GET", `${agentPath(name)}/history?limit=${limit}`),
+  send: (name: string, text: string) =>
+    request<{ turn: number }>("POST", `${agentPath(name)}/messages`, { text }),
+  cancel: (name: string) => request<void>("POST", `${agentPath(name)}/cancel`),
+  restart: (name: string) => request<void>("POST", `${agentPath(name)}/restart`),
+  newSession: (name: string) =>
+    request<void>("POST", `${agentPath(name)}/new-session`),
+  setAccess: (name: string, access: Access, item: string, granted: boolean) =>
+    request<void>(
+      granted ? "PUT" : "DELETE",
+      `${agentPath(name)}/${access}/${encodeURIComponent(item)}`
+    ),
+  library: () => request<Library>("GET", "/library"),
+  skill: (name: string) =>
+    request<{ text: string }>(
+      "GET",
+      `/library/skills/${encodeURIComponent(name)}`
+    ),
+  activity: () => request<Entry[]>("GET", "/activity"),
+  system: () => request<System>("GET", "/system"),
+  runtimes: () => request<Runtime[]>("GET", "/runtimes"),
+}

@@ -4,5 +4,19 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "agent-hub"
+path = "src/main.rs"
+
 [lints]
 workspace = true
+
+[dependencies]
+agent-core.workspace = true
+laravel-rust = { version = "0.3", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.2", features = ["sync"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

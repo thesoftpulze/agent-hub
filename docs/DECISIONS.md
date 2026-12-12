@@ -17,3 +17,11 @@
 | 13 | 2026-12-13 | Chat works on mobile in v1; Library and access matrix are desktop-first | Useful from a phone without designing every screen twice |
 | 14 | 2026-12-13 | v1 includes an activity log and inline diffs, no workspace file browser | Helps follow parallel agents; an editor or SSH covers browsing files |
 | 15 | 2026-12-13 | Soft charcoal look with muted agent colours, one periwinkle accent, Geist; light theme too | Easy on the eyes and modern; the first green and brass version was too strong |
+| 16 | 2026-12-13 | Workspaces live in `agents/<name>/workspace` by default; `workspace` in `agent.yaml` can point at an existing folder | Works out of the box, and agents can still work on real projects |
+| 17 | 2026-12-13 | Each agent gets its own opencode config folder instead of sharing the user's global one | Agents only see the skills and MCP servers they were given |
+| 18 | 2026-12-13 | History and sessions live in `agent-core` (SQLite through `rusqlite`), not in `web` | `agentctl` needs them too, and the web layer stays replaceable |
+| 19 | 2026-12-13 | Deleting an agent also deletes its history | A new agent with the same name must not inherit old context |
+| 20 | 2026-12-13 | The web layer uses Laravel Rust without its database, sessions or Inertia; a plain JSON API plus one SSE stream | The data lives in `agent-core`, so the framework only handles HTTP |
+| 21 | 2026-12-13 | The hub only listens on loopback addresses until auth exists | Anyone who can reach it can run commands through an agent |
+| 22 | 2026-12-13 | Every finished turn ends with a saved done, error or stopped entry | The UI can tell running, waiting and finished turns apart after a reload or crash |
+| 23 | 2026-12-13 | Skills and MCP servers are added as files, not in the UI | Files first; MCP definitions run commands, so the browser should not create them before auth exists |

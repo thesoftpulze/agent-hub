@@ -6,3 +6,9 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+agent-core.workspace = true
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+tokio = { version = "1.54.2", features = ["rt", "macros", "signal"] }

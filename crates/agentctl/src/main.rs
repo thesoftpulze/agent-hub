@@ -1,3 +1,231 @@
-fn main() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+mod cli;
+
+use std::io::{self, BufRead, Write};
+use std::process::ExitCode;
+
+use agent_core::store::{Content, Entry};
+use agent_core::supervisor::Update;
+use agent_core::{Agent, Home, Registry, Store, Supervisor};
+use anyhow::{Context, Result, bail};
+use clap::Parser;
+
+use cli::{AgentCommand, Cli, Command, CreateAgent, McpCommand, SkillCommand};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    match run(Cli::parse()).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run(cli: Cli) -> Result<()> {
+    let registry = Registry::new(Home::locate(cli.home)?);
+    match cli.command {
+        Command::Agent(command) => run_agent(registry, command).await,
+        Command::Skill(command) => run_skill(&registry, command),
+        Command::Mcp(command) => run_mcp(&registry, command),
+        Command::Chat {
+            agent,
+            message,
+            new,
+        } => chat(registry, &agent, &message, new).await,
+        Command::History { agent, limit } => history(&registry, &agent, limit),
+    }
+}
+
+async fn run_agent(registry: Registry, command: AgentCommand) -> Result<()> {
+    match command {
+        AgentCommand::Create(args) => create(&registry, args),
+        AgentCommand::List => list(&registry),
+        AgentCommand::Show { name } => show(&registry, &name),
+        AgentCommand::Delete { name, yes } => delete(registry, &name, yes).await,
+    }
+}
+
+fn create(registry: &Registry, args: CreateAgent) -> Result<()> {
+    let workspace = args
+        .workspace
+        .map(|path| {
+            path.canonicalize()
+                .with_context(|| format!("workspace {}", path.display()))
+        })
+        .transpose()?;
+    let agent = Agent {
+        name: args.name,
+        role: args.role,
+        color: args.color,
+        runtime: args.runtime,
+        provider: args.provider,
+        model: args.model,
+        workspace,
+        skills: args.skills.into_iter().collect(),
+        mcp: args.mcp.into_iter().collect(),
+    };
+    registry.create(&agent)?;
+    println!("Created {}", agent.name);
+    println!(
+        "Instructions: {}",
+        registry.home().instructions_file(&agent.name).display()
+    );
+    Ok(())
+}
+
+fn list(registry: &Registry) -> Result<()> {
+    let agents = registry.list()?;
+    if agents.is_empty() {
+        println!(
+            "No agents yet. Create one with: agentctl agent create <name> --role <role> --model <model>"
+        );
+        return Ok(());
+    }
+    let width = agents.iter().map(|agent| agent.name.len()).max();
+    for agent in agents {
+        println!(
+            "{:width$}  {}  {}/{}  {}",
+            agent.name,
+            agent.runtime,
+            agent.provider,
+            agent.model,
+            agent.role,
+            width = width.unwrap_or_default(),
+        );
+    }
+    Ok(())
+}
+
+fn show(registry: &Registry, name: &str) -> Result<()> {
+    let agent = registry.get(name)?;
+    let home = registry.home();
+    let names = |set: &std::collections::BTreeSet<String>| {
+        if set.is_empty() {
+            "none".to_owned()
+        } else {
+            set.iter().cloned().collect::<Vec<_>>().join(", ")
+        }
+    };
+    println!("Name:          {}", agent.name);
+    println!("Role:          {}", agent.role);
+    println!("Runtime:       {}", agent.runtime);
+    println!("Model:         {}/{}", agent.provider, agent.model);
+    println!("Skills:        {}", names(&agent.skills));
+    println!("MCP servers:   {}", names(&agent.mcp));
+    println!("Workspace:     {}", agent.workspace_dir(home).display());
+    println!("Instructions:  {}", home.instructions_file(name).display());
+    Ok(())
+}
+
+async fn delete(registry: Registry, name: &str, yes: bool) -> Result<()> {
+    registry.check_exists(name)?;
+    let dir = registry.home().agent_dir(name);
+    if !yes {
+        eprint!(
+            "Permanently delete {} and its chat history? [y/N] ",
+            dir.display()
+        );
+        io::stderr().flush()?;
+        let mut answer = String::new();
+        io::stdin().lock().read_line(&mut answer)?;
+        if !answer.trim().eq_ignore_ascii_case("y") {
+            bail!("not deleted");
+        }
+    }
+    supervisor(registry)?.delete(name).await?;
+    println!("Deleted {name}");
+    Ok(())
+}
+
+fn run_skill(registry: &Registry, command: SkillCommand) -> Result<()> {
+    match command {
+        SkillCommand::Link { agent, skill } => {
+            registry.link_skill(&agent, &skill)?;
+            println!("{agent} can now use skill {skill}");
+        }
+        SkillCommand::Unlink { agent, skill } => {
+            registry.unlink_skill(&agent, &skill)?;
+            println!("{agent} can no longer use skill {skill}");
+        }
+    }
+    Ok(())
+}
+
+fn run_mcp(registry: &Registry, command: McpCommand) -> Result<()> {
+    match command {
+        McpCommand::Allow { agent, server } => {
+            registry.allow_mcp(&agent, &server)?;
+            println!("{agent} can now use MCP server {server}");
+        }
+        McpCommand::Deny { agent, server } => {
+            registry.deny_mcp(&agent, &server)?;
+            println!("{agent} can no longer use MCP server {server}");
+        }
+    }
+    Ok(())
+}
+
+fn supervisor(registry: Registry) -> Result<Supervisor> {
+    let store = Store::open(registry.home())?;
+    Ok(Supervisor::new(registry, store))
+}
+
+/// Replies go to stdout; everything else goes to stderr.
+async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Result<()> {
+    let supervisor = supervisor(registry)?;
+    if new {
+        supervisor.new_session(name)?;
+    }
+    let mut updates = supervisor.subscribe();
+    let turn = supervisor.send(name, message)?;
+    let mut failure = None;
+    loop {
+        let update = tokio::select! {
+            update = updates.recv() => update?,
+            result = tokio::signal::ctrl_c() => {
+                result?;
+                supervisor.cancel(name);
+                continue;
+            }
+        };
+        match update {
+            Update::Entry(entry) if entry.turn == turn => match entry.content {
+                Content::Error(error) => failure = Some(error),
+                Content::Stopped => failure = Some("stopped".to_owned()),
+                Content::User(_) => {}
+                _ => print_entry(&entry),
+            },
+            Update::TurnEnded { turn: ended, .. } if ended == turn => break,
+            _ => {}
+        }
+    }
+    match failure {
+        Some(error) => bail!(error),
+        None => Ok(()),
+    }
+}
+
+fn history(registry: &Registry, name: &str, limit: u32) -> Result<()> {
+    registry.get(name)?;
+    for entry in Store::open(registry.home())?.history(name, limit)? {
+        print_entry(&entry);
+    }
+    Ok(())
+}
+
+fn print_entry(entry: &Entry) {
+    match &entry.content {
+        Content::User(text) => println!("\nYou: {text}"),
+        Content::Agent(text) => println!("{text}"),
+        Content::Tool(call) => {
+            eprintln!("> {} {}", call.name, call.input);
+            if let Some(error) = &call.error {
+                eprintln!("  failed: {error}");
+            }
+        }
+        Content::Done => {}
+        Content::Error(error) => eprintln!("error: {error}"),
+        Content::Stopped => eprintln!("stopped"),
+    }
 }

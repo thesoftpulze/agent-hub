@@ -1,1 +1,21 @@
-//! Agent model, registry, linker, runtimes and supervisor. Independent of the web layer.
+//! Agent model, registry, linker and runtimes. Independent of the web layer.
+
+pub mod agent;
+pub mod catalog;
+pub mod error;
+mod fs;
+pub mod home;
+mod linker;
+mod lock;
+pub mod mcp;
+pub mod registry;
+pub mod runtime;
+pub mod store;
+pub mod supervisor;
+
+pub use agent::{Agent, Color, RuntimeKind};
+pub use error::{Error, Result};
+pub use home::Home;
+pub use registry::Registry;
+pub use store::Store;
+pub use supervisor::Supervisor;

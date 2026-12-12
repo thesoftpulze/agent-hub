@@ -78,6 +78,11 @@ See [DECISIONS.md](DECISIONS.md) #10-15 for the reasons.
 5. **Extras in v1:** activity log and inline diffs. No workspace file browser.
 6. **Look:** soft charcoal, muted colours, one periwinkle accent (see Look above).
 
-## Next step
+## Built so far
 
-Build phases are in [PLAN.md](PLAN.md).
+Agent chat, create/edit agent, Library, Activity, Settings, ⌘K and both themes. Groups and the main agent come in phase 4, auth in phase 5. Build phases are in [PLAN.md](PLAN.md).
+
+Differences from the mockups:
+
+- Replies and tool calls appear as each one finishes, not word by word (see [RUNTIMES.md](RUNTIMES.md)).
+- Skills and MCP servers are added as files; the Library shows them and manages access.

@@ -1,0 +1,68 @@
+import { useEffect, useState } from "react"
+import { useQueryClient, type QueryClient } from "@tanstack/react-query"
+import type { Agent, AgentDetails, Entry, Update } from "@/lib/api"
+import { keys } from "@/lib/queries"
+
+/** Keeps the cached data current while the page is open. Returns whether it is connected. */
+export function useLiveUpdates() {
+  const client = useQueryClient()
+  const [connected, setConnected] = useState(true)
+
+  useEffect(() => {
+    const source = new EventSource("/api/updates")
+    const refresh = () => {
+      for (const queryKey of [keys.agents, ["history"], keys.activity]) {
+        void client.invalidateQueries({ queryKey })
+      }
+    }
+    source.addEventListener("open", () => {
+      setConnected(true)
+      refresh()
+    })
+    source.addEventListener("error", () => setConnected(false))
+    source.addEventListener("resync", refresh)
+    source.addEventListener("update", (event: MessageEvent<string>) => {
+      if (event.data !== "</stream>") {
+        apply(client, JSON.parse(event.data) as Update)
+      }
+    })
+    return () => source.close()
+  }, [client])
+
+  return connected
+}
+
+function apply(client: QueryClient, update: Update) {
+  if (update.type === "entry") {
+    addEntry(client, keys.history(update.agent), (entries) =>
+      [...entries, update].sort((a, b) => a.turn - b.turn || a.id - b.id)
+    )
+    addEntry(client, keys.activity, (entries) => [update, ...entries])
+  } else if (update.type === "status") {
+    const { agent: name, status } = update
+    client.setQueryData<Agent[]>(keys.agents, (agents) =>
+      agents?.map((agent) => (agent.name === name ? { ...agent, status } : agent))
+    )
+    client.setQueryData<AgentDetails>(
+      keys.agent(name),
+      (agent) => agent && { ...agent, status }
+    )
+  }
+
+  function addEntry(
+    client: QueryClient,
+    queryKey: string[],
+    add: (entries: Entry[]) => Entry[]
+  ) {
+    if (client.isFetching({ queryKey }) > 0) {
+      // The response under way may have been read before this entry was saved.
+      void client.invalidateQueries({ queryKey })
+      return
+    }
+    client.setQueriesData<Entry[]>({ queryKey }, (entries) =>
+      entries && !entries.some((entry) => entry.id === (update as Entry).id)
+        ? add(entries)
+        : entries
+    )
+  }
+}

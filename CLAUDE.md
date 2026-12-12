@@ -1,6 +1,6 @@
 # Agent Hub
 
-Personal, self-hosted, browser-first hub for running named AI agents in parallel. Early setup: the Cargo workspace is an empty skeleton.
+Personal, self-hosted, browser-first hub for running named AI agents in parallel. Early stage: one-to-one chat works in the browser (`web` + `frontend`) and the terminal (`agentctl`) with the `opencode` runtime. No groups, main agent or auth yet.
 
 ## Read first
 
@@ -12,7 +12,7 @@ Personal, self-hosted, browser-first hub for running named AI agents in parallel
 
 ## Current focus
 
-Phase 0 (setup) in docs/PLAN.md. The UI and its mockups are agreed; see docs/UI.md.
+Phase 4 (groups + main agent) in docs/PLAN.md. The UI for both is agreed; see docs/UI.md.
 
 ## Working rules
 

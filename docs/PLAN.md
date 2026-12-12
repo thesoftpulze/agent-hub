@@ -43,10 +43,9 @@ A personal, self-hosted, browser-first hub on Linux for creating named agents. E
 
 ## Next step
 
-The workspace and CI workflow are in place. Phase 0 is done once CI passes on GitHub; then start phase 1.
+Phases 0 to 3 are done. Start phase 4.
 
 ## Open questions
 
-- Where agent workspaces live by default (inside `~/.agent-hub` or a configurable projects folder)
 - How much group context each member sees (last N messages vs. summary)
 - Auth method for VPS use (basic auth, token, or Tailscale only)

@@ -1,0 +1,164 @@
+use std::io::ErrorKind;
+
+use crate::agent::validate_name;
+use crate::mcp::McpServer;
+use crate::{Agent, Error, Home, Result, fs, linker, runtime};
+
+/// Agents stored as plain files under the data folder.
+#[derive(Debug, Clone)]
+pub struct Registry {
+    home: Home,
+}
+
+impl Registry {
+    pub fn new(home: Home) -> Self {
+        Self { home }
+    }
+
+    pub fn home(&self) -> &Home {
+        &self.home
+    }
+
+    pub fn create(&self, agent: &Agent) -> Result<()> {
+        self.validate(agent)?;
+
+        fs::create_dir_all(&self.home.agents_dir())?;
+        let dir = self.home.agent_dir(&agent.name);
+        std::fs::create_dir(&dir).map_err(|e| match e.kind() {
+            ErrorKind::AlreadyExists => Error::AgentExists(agent.name.clone()),
+            _ => Error::io(&dir)(e),
+        })?;
+        fs::write_if_changed(
+            &self.home.instructions_file(&agent.name),
+            &format!(
+                "# {}\n\nYou are {}. Role: {}\n",
+                agent.name, agent.name, agent.role
+            ),
+        )?;
+        self.save(agent)
+    }
+
+    pub fn list(&self) -> Result<Vec<Agent>> {
+        let dir = self.home.agents_dir();
+        if !dir.exists() {
+            return Ok(Vec::new());
+        }
+        let mut agents = Vec::new();
+        for entry in dir.read_dir().map_err(Error::io(&dir))? {
+            let name = entry.map_err(Error::io(&dir))?.file_name();
+            if let Some(name) = name.to_str()
+                && self.home.agent_file(name).is_file()
+            {
+                agents.push(self.get(name)?);
+            }
+        }
+        agents.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(agents)
+    }
+
+    pub fn get(&self, name: &str) -> Result<Agent> {
+        validate_name(name)?;
+        let path = self.home.agent_file(name);
+        if !path.is_file() {
+            return Err(Error::AgentNotFound(name.to_owned()));
+        }
+        let agent: Agent = fs::read_yaml(&path)?;
+        if agent.name != name {
+            return Err(Error::invalid_file(
+                &path,
+                format!("name is '{}' but the folder is '{name}'", agent.name),
+            ));
+        }
+        Ok(agent)
+    }
+
+    /// Replaces the definition of an existing agent.
+    pub fn update(&self, agent: &Agent) -> Result<()> {
+        self.check_exists(&agent.name)?;
+        self.validate(agent)?;
+        self.save(agent)
+    }
+
+    pub fn instructions(&self, name: &str) -> Result<String> {
+        self.check_exists(name)?;
+        let path = self.home.instructions_file(name);
+        std::fs::read_to_string(&path).map_err(Error::io(&path))
+    }
+
+    pub fn set_instructions(&self, name: &str, text: &str) -> Result<()> {
+        self.check_exists(name)?;
+        fs::write_if_changed(&self.home.instructions_file(name), text)
+    }
+
+    /// Passes for agents whose `agent.yaml` is broken, so they can still be deleted.
+    pub fn check_exists(&self, name: &str) -> Result<()> {
+        validate_name(name)?;
+        if self.home.agent_dir(name).is_dir() {
+            Ok(())
+        } else {
+            Err(Error::AgentNotFound(name.to_owned()))
+        }
+    }
+
+    /// Deletes the agent's folder. A custom workspace outside it is left alone.
+    /// [`Supervisor::delete`](crate::Supervisor::delete) also removes its history.
+    pub fn delete(&self, name: &str) -> Result<()> {
+        self.check_exists(name)?;
+        let dir = self.home.agent_dir(name);
+        std::fs::remove_dir_all(&dir).map_err(Error::io(&dir))
+    }
+
+    pub fn link_skill(&self, agent: &str, skill: &str) -> Result<Agent> {
+        self.change(agent, |agent| agent.skills.insert(skill.to_owned()))
+    }
+
+    pub fn unlink_skill(&self, agent: &str, skill: &str) -> Result<Agent> {
+        self.change(agent, |agent| agent.skills.remove(skill))
+    }
+
+    pub fn allow_mcp(&self, agent: &str, server: &str) -> Result<Agent> {
+        self.change(agent, |agent| agent.mcp.insert(server.to_owned()))
+    }
+
+    pub fn deny_mcp(&self, agent: &str, server: &str) -> Result<Agent> {
+        self.change(agent, |agent| agent.mcp.remove(server))
+    }
+
+    /// Validates the agent and brings its workspace, links and generated config up to
+    /// date, so edits made directly to the files take effect.
+    pub fn sync(&self, agent: &Agent) -> Result<()> {
+        self.validate(agent)?;
+        if agent.workspace.is_none() {
+            fs::create_dir_all(&self.home.default_workspace(&agent.name))?;
+        }
+        runtime::for_kind(agent.runtime).configure(&self.home, agent)
+    }
+
+    fn change<T>(&self, name: &str, change: impl FnOnce(&mut Agent) -> T) -> Result<Agent> {
+        let mut agent = self.get(name)?;
+        change(&mut agent);
+        self.update(&agent)?;
+        Ok(agent)
+    }
+
+    fn save(&self, agent: &Agent) -> Result<()> {
+        fs::write_yaml(&self.home.agent_file(&agent.name), agent)?;
+        self.sync(agent)
+    }
+
+    fn validate(&self, agent: &Agent) -> Result<()> {
+        validate_name(&agent.name)?;
+        if let Some(workspace) = &agent.workspace
+            && !(workspace.is_absolute() && workspace.is_dir())
+        {
+            return Err(Error::InvalidWorkspace(workspace.clone()));
+        }
+        for skill in &agent.skills {
+            linker::check_skill(&self.home, skill)?;
+        }
+        for server in &agent.mcp {
+            McpServer::load(&self.home, server)?;
+        }
+        Ok(())
+    }
+}

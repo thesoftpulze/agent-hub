@@ -2,7 +2,7 @@
 
 A small, self-hosted hub for running named AI agents side by side, each with its own role, runtime, provider and model, managed from the browser.
 
-> Status: early setup. The workspace builds, but there are no features yet. See [docs/PLAN.md](docs/PLAN.md).
+> Status: early. You can create agents and chat with them in the browser or the terminal. Groups and the main agent come next. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What it does
 
@@ -13,11 +13,38 @@ A small, self-hosted hub for running named AI agents side by side, each with its
 - A main agent that can manage the others for you
 - Runs on your own Linux machine or a VPS, browser UI first
 
-## Development
+## Try it
 
-Needs [rustup](https://rustup.rs); the toolchain comes from `rust-toolchain.toml`. CI runs the same checks:
+Needs [opencode](https://opencode.ai) 2.x on your `PATH`, logged in to OpenCode Go, plus [rustup](https://rustup.rs), Node.js and [pnpm](https://pnpm.io) to build.
 
 ```bash
+pnpm --dir frontend install
+pnpm --dir frontend build
+cargo build
+target/debug/agent-hub
+```
+
+Open <http://localhost:8000>. Set `SERVER_PORT` to use another port. There is no sign-in yet, so the hub only accepts connections from the same machine.
+
+The same agents work from the terminal:
+
+```bash
+target/debug/agentctl agent create sam --role "Backend developer" --model glm-5.3
+target/debug/agentctl chat sam "Introduce yourself"
+target/debug/agentctl history sam
+```
+
+Each chat continues the agent's last session; add `--new` to start over. `opencode models` lists the available models. Data lives in `~/.agent-hub`; change it with `--home` or `AGENT_HUB_HOME`.
+
+## Development
+
+The Rust toolchain comes from `rust-toolchain.toml`. For UI work, run `target/debug/agent-hub` and `pnpm --dir frontend dev`, which reloads on save and forwards API calls to port 8000. The UI is built into the binary, so run `pnpm --dir frontend build` before `cargo build`.
+
+CI runs the same checks:
+
+```bash
+pnpm --dir frontend check
+pnpm --dir frontend build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --workspace --locked
