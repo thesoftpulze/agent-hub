@@ -1,6 +1,6 @@
 # Agent Hub
 
-Personal, self-hosted, browser-first hub for running named AI agents in parallel. Planning stage: no code yet.
+Personal, self-hosted, browser-first hub for running named AI agents in parallel. Early setup: the Cargo workspace is an empty skeleton.
 
 ## Read first
 
@@ -8,11 +8,11 @@ Personal, self-hosted, browser-first hub for running named AI agents in parallel
 - docs/ARCHITECTURE.md: stack, layout, core components
 - docs/RUNTIMES.md: runtimes, providers, Claude subscription rule
 - docs/DECISIONS.md: decision log (add a row for every new decision)
-- docs/UI.md: UI proposal, currently being discussed
+- docs/UI.md: agreed UI (layout, screens, look, mockups link)
 
 ## Current focus
 
-UI discussion. Work through the open decisions in docs/UI.md with the user before writing code.
+Phase 0 (setup) in docs/PLAN.md. The UI and its mockups are agreed; see docs/UI.md.
 
 ## Working rules
 
