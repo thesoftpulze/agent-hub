@@ -21,3 +21,4 @@ A small, self-hosted hub for running named AI agents side by side, each with its
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, repository and data layout, core components |
 | [docs/RUNTIMES.md](docs/RUNTIMES.md) | Runtimes, providers and the subscription constraints |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
+| [docs/UI.md](docs/UI.md) | UI proposal (draft) |
