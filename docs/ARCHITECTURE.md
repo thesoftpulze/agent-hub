@@ -41,7 +41,7 @@ agents/
     workspace/             # where the agent works
 groups/
   <name>.yaml              # members
-hub.db                     # SQLite: messages, sessions, status
+hub.db                     # SQLite: messages, sessions, status, activity
 ```
 
 ### `agent.yaml`
@@ -89,11 +89,13 @@ Implementations: `opencode` (first), `claude-code`, later `codex`. See [RUNTIMES
 
 ## Groups
 
-A message to a group is appended to the group transcript and queued for every member. Each member receives the recent group context with the message. Members' replies are posted back to the group transcript.
+A user message to a group is appended to the group transcript and queued for the @mentioned members, or for every member if nobody is mentioned. Each recipient gets the recent group context with the message. Replies are posted back to the group transcript and never trigger other agents, even if they contain an @mention.
 
 ## Main agent
 
 A normal agent whose only allowed tool is `agentctl`. It can list, create and edit agents, link skills and MCP servers, and message agents or groups on your behalf. It does not get general shell access.
+
+Deletes and access grants (skills, MCP servers) requested by the main agent need user confirmation. The hub enforces this, not the agent's instructions.
 
 ## `agentctl` (initial commands)
 

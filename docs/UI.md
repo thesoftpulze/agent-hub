@@ -1,6 +1,6 @@
-# UI (draft, under discussion)
+# UI
 
-Status: proposal. Decisions at the bottom are still open.
+Status: agreed, including the look. Reference: [clickable mockups](https://claude.ai/artifact/PDx9Grc1v3kNbZi4kQDdgT) (private).
 
 ## Layout
 
@@ -21,20 +21,22 @@ Slack-style, three columns: sidebar, chat in the middle, a details panel on the 
 │ # backend-team   │                                     │  MCP                  │
 │                  │                                     │  ✓ github             │
 │──────────────────│─────────────────────────────────────│                       │
-│ Library          │  [ Message sam…              ] ■ ➤  │  [Edit] [New session] │
+│ Activity         │  [ Message sam…              ] ■ ➤  │  [Edit] [New session] │
+│ Library          │                                     │                       │
 │ Settings         │                                     │                       │
 └──────────────────┴─────────────────────────────────────┴──────────────────────┘
 ```
 
-- **Sidebar:** main agent pinned at top, agents with status dots (idle, busy, error), groups, then Library and Settings.
-- **Chat:** streaming replies; each tool call is one collapsed line that can be expanded; stop button cancels the current turn.
+- **Sidebar:** main agent pinned at top, agents with status dots (idle, busy, error), groups, then Activity, Library and Settings. Each agent's second line shows what it is doing now, or its role when idle.
+- **Chat:** your messages are bubbles on the right, agent replies sit on the left with name and avatar; streaming replies; each tool call is one collapsed line that can be expanded, with file edits showing an inline diff; stop button cancels the current turn.
 - **Details panel:** agent config plus Edit, New session, Restart.
+- **Mobile:** sidebar and details panel become drawers; chatting, stopping a turn and confirming actions all work on a phone.
 
 ## Screens
 
 1. **Agent chat** (home).
-2. **Group chat:** same view; member avatars in the header; @mentions in the input; each reply labelled with its agent.
-3. **Create / edit agent:** side sheet with sections
+2. **Group chat:** same view; member avatars in the header; @mentions in the input (no mention means everyone replies); each reply labelled with its agent.
+3. **Create / edit agent:** full page with its own URL, in sections
    - Basics: name, role, colour
    - Instructions: editor for `AGENTS.md`
    - Model: runtime → provider → model (each dropdown filters the next)
@@ -43,19 +45,39 @@ Slack-style, three columns: sidebar, chat in the middle, a details panel on the 
    - Skills: list, open `SKILL.md`, see which agents use each
    - MCP servers: define once, see which agents have each
    - Access matrix: agents × skills/MCP grid, tick to grant
-5. **Main agent:** normal chat; actions appear as result cards ("✓ Created agent qa"); destructive actions show Confirm / Cancel first.
-6. **Settings:** detected runtimes and login status, data folder, auth, theme.
+5. **Main agent:** normal chat; actions appear as result cards ("✓ Created agent qa"); destructive actions and access grants show Confirm / Cancel first.
+6. **Activity:** one feed across all agents (turns, tool calls, errors, main agent actions), filterable by agent.
+7. **Settings:** detected runtimes and login status, data folder, auth, theme.
 
 Extras: ⌘K command palette, dark mode by default.
 
-## Open decisions
+## Look
 
-1. Who replies in a group? Proposal: only @mentioned agents; no mention → everyone. Alternative: main agent routes.
-2. Create/edit agent as a side sheet (proposal) or a full page?
-3. Main agent: confirm only destructive actions (proposal) or everything?
-4. Mobile-friendly from the start, or desktop only for v1?
-5. Missing pieces? e.g. workspace file browser, diff view, activity log.
+Calm and modern: the chat is one rounded panel on a quieter background, soft fills instead of borders, one accent colour. Fonts: Geist, and Geist Mono for code.
+
+| Token | Dark (default) | Light |
+|---|---|---|
+| Background (sidebar, details) | `#1b1c20` | `#eff0f3` |
+| Panel | `#222429` | `#fbfbfc` |
+| Raised (bubbles, cards, inputs) | `#2c2f35` | `#f0f1f5` |
+| Text | `#d8dbe1` | `#30343d` |
+| Muted text | `#a0a6b2` | `#5d6472` |
+| Accent | `#a3b5ee` | `#4a62b3` |
+| Error | `#e6a79c` | `#a1402f` |
+
+Agent colours (shown as muted tints): sky `#86b4d8`, coral `#dba08c`, lilac `#b3a5dc`, moss `#a9bf83`, rose `#d79ab2`, mint `#86c2b1`. Main uses sand `#d3bb8b`.
+
+## Decided
+
+See [DECISIONS.md](DECISIONS.md) #10-15 for the reasons.
+
+1. **Group replies:** only @mentioned agents reply; with no mention, every member does. Agent replies never trigger other agents.
+2. **Create/edit agent:** full page.
+3. **Main agent confirmation:** destructive actions and access grants (skills, MCP servers). Everything else runs directly.
+4. **Mobile:** chat works on phones; Library and the access matrix are desktop-first.
+5. **Extras in v1:** activity log and inline diffs. No workspace file browser.
+6. **Look:** soft charcoal, muted colours, one periwinkle accent (see Look above).
 
 ## Next step
 
-Answer the open decisions, finalise this file, then make clickable mockups before building.
+Build phases are in [PLAN.md](PLAN.md).

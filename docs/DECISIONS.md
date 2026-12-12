@@ -11,3 +11,9 @@
 | 7 | 2026-12-13 | Claude subscription only through the official `claude` CLI | Anthropic's terms forbid subscriptions in third-party tools |
 | 8 | 2026-12-13 | Linux and browser first | Keeps v1 small |
 | 9 | 2026-12-13 | Discuss UI before building | Avoid rework |
+| 10 | 2026-12-13 | In groups, only @mentioned agents reply; no mention means everyone; agent replies never trigger agents | Predictable, no reply loops, saves rate limit |
+| 11 | 2026-12-13 | Create/edit agent is a full page, not a side sheet | Room for the `AGENTS.md` editor and access lists; linkable; works on mobile |
+| 12 | 2026-12-13 | Main agent needs confirmation for destructive actions and access grants | A grant can expose things like GitHub or a database; routine setup stays fast |
+| 13 | 2026-12-13 | Chat works on mobile in v1; Library and access matrix are desktop-first | Useful from a phone without designing every screen twice |
+| 14 | 2026-12-13 | v1 includes an activity log and inline diffs, no workspace file browser | Helps follow parallel agents; an editor or SSH covers browsing files |
+| 15 | 2026-12-13 | Soft charcoal look with muted agent colours, one periwinkle accent, Geist; light theme too | Easy on the eyes and modern; the first green and brass version was too strong |
