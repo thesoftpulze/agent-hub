@@ -210,3 +210,23 @@ async fn unknown_pages_show_the_ui_but_unknown_api_paths_fail(app: Application) 
     app.get("/api/nope").await.assert_status(404);
     app.get("/assets/nope.js").await.assert_status(404);
 }
+
+#[laravel::test(app = hub)]
+async fn answering_a_question_that_is_not_waiting_fails(app: Application) {
+    app.post("/api/questions/1")
+        .json(json!({ "approved": true }))
+        .await
+        .assert_status(409);
+}
+
+#[laravel::test(app = hub)]
+async fn the_main_agent_cannot_be_given_access(app: Application) {
+    let mut main = sam();
+    main["name"] = json!("main");
+    app.post("/api/agents").json(&main).await.assert_status(422);
+    main["skills"] = json!([]);
+    app.post("/api/agents").json(&main).await.assert_ok();
+    app.put("/api/agents/main/mcp/github")
+        .await
+        .assert_status(422);
+}

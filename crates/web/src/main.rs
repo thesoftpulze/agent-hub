@@ -1,9 +1,18 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use agent_core::{Home, Registry, Result, Store, Supervisor};
+use agent_core::{Home, Registry, Result, Store, Supervisor, tool_server};
 
 fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some(tool_server::COMMAND) {
+        return match tool_server::relay() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("error: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     match open() {
         Ok(supervisor) => web::configure(supervisor).run(),
         Err(error) => {

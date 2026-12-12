@@ -3,9 +3,9 @@ mod cli;
 use std::io::{self, BufRead, Write};
 use std::process::ExitCode;
 
-use agent_core::store::{Content, Entry};
+use agent_core::store::{Ask, Content, Entry};
 use agent_core::supervisor::Update;
-use agent_core::{Agent, Home, Registry, Store, Supervisor};
+use agent_core::{Agent, Home, Registry, Store, Supervisor, tool_server};
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 
@@ -34,6 +34,7 @@ async fn run(cli: Cli) -> Result<()> {
             new,
         } => chat(registry, &agent, &message, new).await,
         Command::History { agent, limit } => history(&registry, &agent, limit),
+        Command::HubTools => Ok(tool_server::relay()?),
     }
 }
 
@@ -59,7 +60,9 @@ fn create(registry: &Registry, args: CreateAgent) -> Result<()> {
         role: args.role,
         color: args.color,
         runtime: args.runtime,
-        provider: args.provider,
+        provider: args
+            .provider
+            .unwrap_or_else(|| args.runtime.default_provider().to_owned()),
         model: args.model,
         workspace,
         skills: args.skills.into_iter().collect(),
@@ -126,16 +129,19 @@ async fn delete(registry: Registry, name: &str, yes: bool) -> Result<()> {
             "Permanently delete {} and its chat history? [y/N] ",
             dir.display()
         );
-        io::stderr().flush()?;
-        let mut answer = String::new();
-        io::stdin().lock().read_line(&mut answer)?;
-        if !answer.trim().eq_ignore_ascii_case("y") {
+        if !read_yes() {
             bail!("not deleted");
         }
     }
     supervisor(registry)?.delete(name).await?;
     println!("Deleted {name}");
     Ok(())
+}
+
+fn read_yes() -> bool {
+    let _ = io::stderr().flush();
+    let mut answer = String::new();
+    io::stdin().lock().read_line(&mut answer).is_ok() && answer.trim().eq_ignore_ascii_case("y")
 }
 
 fn run_skill(registry: &Registry, command: SkillCommand) -> Result<()> {
@@ -193,7 +199,15 @@ async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Resul
             Update::Entry(entry) if entry.turn == turn => match entry.content {
                 Content::Error(error) => failure = Some(error),
                 Content::Stopped => failure = Some("stopped".to_owned()),
-                Content::User(_) => {}
+                Content::User(_) | Content::Main(_) => {}
+                Content::Ask(ask) => {
+                    print_ask(&ask);
+                    let supervisor = supervisor.clone();
+                    // A separate thread, so Ctrl-C still stops the turn.
+                    std::thread::spawn(move || {
+                        let _ = supervisor.answer(entry.id, read_yes());
+                    });
+                }
                 _ => print_entry(&entry),
             },
             Update::TurnEnded { turn: ended, .. } if ended == turn => break,
@@ -214,9 +228,17 @@ fn history(registry: &Registry, name: &str, limit: u32) -> Result<()> {
     Ok(())
 }
 
+fn print_ask(ask: &Ask) {
+    if let Some(detail) = &ask.detail {
+        eprintln!("{detail}\n");
+    }
+    eprint!("{} [y/N] ", ask.text);
+}
+
 fn print_entry(entry: &Entry) {
     match &entry.content {
         Content::User(text) => println!("\nYou: {text}"),
+        Content::Main(text) => println!("\nmain: {text}"),
         Content::Agent(text) => println!("{text}"),
         Content::Tool(call) => {
             eprintln!("> {} {}", call.name, call.input);
@@ -224,6 +246,21 @@ fn print_entry(entry: &Entry) {
                 eprintln!("  failed: {error}");
             }
         }
+        Content::Ask(ask) => {
+            print_ask(ask);
+            eprintln!();
+        }
+        Content::Answer(answer) => {
+            eprintln!(
+                "{}",
+                if answer.approved {
+                    "confirmed"
+                } else {
+                    "declined"
+                }
+            );
+        }
+        Content::Action(text) => eprintln!("* {text}"),
         Content::Done => {}
         Content::Error(error) => eprintln!("error: {error}"),
         Content::Stopped => eprintln!("stopped"),

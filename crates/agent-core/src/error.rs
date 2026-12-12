@@ -17,6 +17,12 @@ pub enum Error {
     AgentNotFound(String),
     #[error("agent '{0}' is stopped")]
     AgentStopped(String),
+    #[error("the main agent can't have skills, MCP servers or its own choice of workspace")]
+    MainAgentLimits,
+    #[error("this question is no longer waiting for an answer")]
+    NotWaiting,
+    #[error("{0}")]
+    Tool(String),
     #[error("{0}")]
     Turn(String),
     #[error("{0}")]

@@ -2,20 +2,20 @@
 
 A small, self-hosted hub for running named AI agents side by side, each with its own role, runtime, provider and model, managed from the browser.
 
-> Status: early. You can create agents and chat with them in the browser or the terminal. Groups and the main agent come next. See [docs/PLAN.md](docs/PLAN.md).
+> Status: early. You can create agents and chat with them in the browser or the terminal, and let a main agent manage them for you. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What it does
 
 - Create agents with a name, role and instructions
 - Pick a runtime, provider and model per agent (OpenCode Go first)
 - Keep skills and MCP servers in one shared place; give each agent only what it is allowed
-- Chat with each agent one-to-one, or with a group of agents
-- A main agent that can manage the others for you
+- Chat with each agent one-to-one
+- A main agent that manages the others for you and asks before risky changes
 - Runs on your own Linux machine or a VPS, browser UI first
 
 ## Try it
 
-Needs [opencode](https://opencode.ai) 2.x on your `PATH`, logged in to OpenCode Go, plus [rustup](https://rustup.rs), Node.js and [pnpm](https://pnpm.io) to build.
+Needs at least one agent CLI on your `PATH`, signed in: [opencode](https://opencode.ai) 2.x or [Claude Code](https://code.claude.com). Also needs [rustup](https://rustup.rs), Node.js and [pnpm](https://pnpm.io) to build.
 
 ```bash
 pnpm --dir frontend install
@@ -34,7 +34,7 @@ target/debug/agentctl chat sam "Introduce yourself"
 target/debug/agentctl history sam
 ```
 
-Each chat continues the agent's last session; add `--new` to start over. `opencode models` lists the available models. Data lives in `~/.agent-hub`; change it with `--home` or `AGENT_HUB_HOME`.
+Each chat continues the agent's last session; add `--new` to start over. `opencode models` lists opencode's models. For a Claude agent, add `--runtime claude-code` and use `sonnet`, `opus`, `haiku` or `fable` as the model. Data lives in `~/.agent-hub`; change it with `--home` or `AGENT_HUB_HOME`.
 
 ## Development
 

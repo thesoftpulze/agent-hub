@@ -3,6 +3,9 @@ export type Status = "idle" | "busy" | "error" | "stopped"
 export const colors = ["sky", "coral", "lilac", "moss", "rose", "mint"] as const
 export type Color = (typeof colors)[number]
 
+/** The agent with this name manages the others. */
+export const mainAgent = "main"
+
 export type AgentInput = {
   role: string
   color: Color
@@ -33,6 +36,8 @@ export type ToolCall = {
   error: string | null
 }
 
+export type Ask = { text: string; detail: string | null }
+
 export type Entry = {
   id: number
   agent: string
@@ -40,9 +45,13 @@ export type Entry = {
   created_at: number
 } & (
   | { kind: "user"; body: string }
+  | { kind: "main"; body: string }
   | { kind: "agent"; body: string }
   | { kind: "error"; body: string }
   | { kind: "tool"; body: ToolCall }
+  | { kind: "ask"; body: Ask }
+  | { kind: "answer"; body: { ask: number; approved: boolean } }
+  | { kind: "action"; body: string }
   | { kind: "done" | "stopped" }
 )
 
@@ -50,6 +59,7 @@ export type Update =
   | ({ type: "entry" } & Entry)
   | { type: "status"; agent: string; status: Status }
   | { type: "turn_ended"; agent: string; turn: number }
+  | { type: "agents_changed" }
 
 export type Library = {
   skills: { name: string; description: string }[]
@@ -123,6 +133,8 @@ export const api = {
       granted ? "PUT" : "DELETE",
       `${agentPath(name)}/${access}/${encodeURIComponent(item)}`
     ),
+  answer: (ask: number, approved: boolean) =>
+    request<void>("POST", `/questions/${ask}`, { approved }),
   library: () => request<Library>("GET", "/library"),
   skill: (name: string) =>
     request<{ text: string }>(

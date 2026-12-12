@@ -1,6 +1,7 @@
 mod agents;
 mod error;
 mod library;
+mod questions;
 mod system;
 mod updates;
 
@@ -22,6 +23,7 @@ pub fn routes(route: &mut Router) {
     route.delete("/agents/{name}/skills/{skill}", agents::unlink_skill);
     route.put("/agents/{name}/mcp/{server}", agents::allow_mcp);
     route.delete("/agents/{name}/mcp/{server}", agents::deny_mcp);
+    route.post("/questions/{id}", questions::answer);
     route.get("/library", library::index);
     route.get("/library/skills/{skill}", library::skill);
     route.get("/activity", system::activity);

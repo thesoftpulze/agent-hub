@@ -4,7 +4,7 @@ import { DeleteAgent } from "@/agents/delete-agent"
 import { Button } from "@/components/ui/button"
 import { Notice, PageBody, PageHeader } from "@/layout/page"
 import { panelClass } from "@/layout/shell"
-import type { AgentInput } from "@/lib/api"
+import { mainAgent, type AgentInput } from "@/lib/api"
 import { useAgent, useSaveAgent } from "@/lib/queries"
 
 const blank: AgentInput = {
@@ -19,35 +19,50 @@ const blank: AgentInput = {
   instructions: "",
 }
 
-export function AgentFormPage() {
-  const { name } = useParams()
+export function NewAgentPage({ main }: { main?: boolean }) {
+  const navigate = useNavigate()
+  const save = useSaveAgent()
+  const initial = main
+    ? { ...blank, name: mainAgent, role: "Manages your agents" }
+    : { ...blank, name: "" }
   return (
     <main className={panelClass}>
-      <PageHeader title={name ? `Edit ${name}` : "New agent"} />
-      <PageBody>{name ? <EditAgent key={name} name={name} /> : <NewAgent />}</PageBody>
+      <PageHeader
+        title={main ? "Set up main" : "New agent"}
+        subtitle={
+          main ? "It creates, edits and messages your other agents, and asks before risky changes" : undefined
+        }
+      />
+      <PageBody>
+        <AgentForm
+          initial={initial}
+          isNew
+          saving={save.isPending}
+          onSave={(name, input) =>
+            save.mutate(
+              { name, input, isNew: true },
+              { onSuccess: () => void navigate(`/agents/${name}`) }
+            )
+          }
+        >
+          <Button asChild variant="outline">
+            <Link to="/">Cancel</Link>
+          </Button>
+        </AgentForm>
+      </PageBody>
     </main>
   )
 }
 
-function NewAgent() {
-  const navigate = useNavigate()
-  const save = useSaveAgent()
+export function EditAgentPage() {
+  const { name = "" } = useParams()
   return (
-    <AgentForm
-      initial={{ name: "", ...blank }}
-      isNew
-      saving={save.isPending}
-      onSave={(name, input) =>
-        save.mutate(
-          { name, input, isNew: true },
-          { onSuccess: () => void navigate(`/agents/${name}`) }
-        )
-      }
-    >
-      <Button asChild variant="outline">
-        <Link to="/">Cancel</Link>
-      </Button>
-    </AgentForm>
+    <main className={panelClass}>
+      <PageHeader title={`Edit ${name}`} />
+      <PageBody>
+        <EditAgent key={name} name={name} />
+      </PageBody>
+    </main>
   )
 }
 

@@ -7,6 +7,7 @@ message=$(cat)
 case "$message" in
   crash) echo "boom" >&2; exit 3 ;;
   hang) echo $$ > pid; exec sleep 60 ;;
+  use-tools) echo "$AGENT_HUB_SOCKET" > socket.tmp; mv socket.tmp socket; exec sleep 60 ;;
   meet\ *)
     touch here
     until [ -e "../../${message#meet }/workspace/here" ]; do sleep 0.02; done ;;

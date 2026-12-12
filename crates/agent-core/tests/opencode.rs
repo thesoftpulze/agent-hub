@@ -38,7 +38,7 @@ async fn collect(mut stream: EventStream) -> Vec<Event> {
 async fn a_turn_streams_session_tools_and_text_then_done() {
     let (_root, home, agent) = setup();
     let stream = OpenCode::new(FAKE)
-        .send(&home, &agent, "--hi there", Some("ses_0"))
+        .send(&home, &agent, "--hi there", Some("ses_0"), None)
         .unwrap();
     let config_dir = home.agent_dir("sam").join("opencode");
     assert_eq!(
@@ -66,7 +66,12 @@ async fn failures_end_with_a_single_error() {
     let (_root, home, agent) = setup();
     let opencode = OpenCode::new(FAKE);
 
-    let events = collect(opencode.send(&home, &agent, "bad-model", None).unwrap()).await;
+    let events = collect(
+        opencode
+            .send(&home, &agent, "bad-model", None, None)
+            .unwrap(),
+    )
+    .await;
     assert_eq!(
         events,
         [
@@ -75,11 +80,11 @@ async fn failures_end_with_a_single_error() {
         ]
     );
 
-    let events = collect(opencode.send(&home, &agent, "crash", None).unwrap()).await;
+    let events = collect(opencode.send(&home, &agent, "crash", None, None).unwrap()).await;
     assert!(matches!(&events[..], [Event::Error(message)] if message.ends_with(": boom")));
 
     assert!(matches!(
-        OpenCode::new("/missing").send(&home, &agent, "hi", None),
+        OpenCode::new("/missing").send(&home, &agent, "hi", None, None),
         Err(Error::RuntimeStart { .. })
     ));
 }
@@ -88,7 +93,7 @@ async fn failures_end_with_a_single_error() {
 async fn dropping_the_stream_stops_the_process() {
     let (_root, home, agent) = setup();
     let stream = OpenCode::new(FAKE)
-        .send(&home, &agent, "hang", None)
+        .send(&home, &agent, "hang", None, None)
         .unwrap();
     let pid_file = agent.workspace_dir(&home).join("pid");
     let pid = wait_for(|| {

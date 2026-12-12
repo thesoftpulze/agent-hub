@@ -1,10 +1,11 @@
 import type { Entry } from "@/lib/api"
+import { isEnding } from "@/lib/format"
 
 export type TurnState = "running" | "waiting" | "ended"
 
 export type Turn = {
   id: number
-  message?: Entry & { kind: "user" }
+  message?: Entry & { kind: "user" | "main" }
   replies: Entry[]
   state: TurnState
 }
@@ -18,7 +19,7 @@ export function groupTurns(entries: Entry[], busy: boolean): Turn[] {
       turn = { id: entry.turn, replies: [], state: "ended" }
       turns.push(turn)
     }
-    if (entry.kind === "user") {
+    if (entry.kind === "user" || entry.kind === "main") {
       turn.message = entry
     } else {
       turn.replies.push(entry)
@@ -34,5 +35,5 @@ export function groupTurns(entries: Entry[], busy: boolean): Turn[] {
 }
 
 function hasEnded({ replies }: Turn) {
-  return replies.some(({ kind }) => ["done", "error", "stopped"].includes(kind))
+  return replies.some(isEnding)
 }

@@ -18,6 +18,10 @@ export function ModelFields({
   const runtimes = useRuntimes()
   const runtime = runtimes.data?.find(({ name }) => name === values.runtime)
   const models = runtime?.info?.models ?? []
+  const onlyProvider = (name: string) => {
+    const offered = runtimes.data?.find((other) => other.name === name)?.info?.providers ?? []
+    return offered.length === 1 ? offered[0]!.id : ""
+  }
   const providerName = (id: string) =>
     runtime?.info?.providers.find((provider) => provider.id === id)?.name ?? id
   const providers = [...new Set(models.map(({ provider }) => provider))]
@@ -29,7 +33,7 @@ export function ModelFields({
           label="Runtime"
           value={values.runtime}
           options={(runtimes.data ?? []).map(({ name }) => ({ id: name, name }))}
-          onChange={(name) => onChange({ runtime: name, provider: "", model: "" })}
+          onChange={(name) => onChange({ runtime: name, provider: onlyProvider(name), model: "" })}
         />
         <Choice
           label="Provider"

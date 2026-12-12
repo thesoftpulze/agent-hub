@@ -1,6 +1,7 @@
 use std::io::ErrorKind;
 
 use crate::agent::validate_name;
+use crate::manager;
 use crate::mcp::McpServer;
 use crate::{Agent, Error, Home, Result, fs, linker, runtime};
 
@@ -28,13 +29,15 @@ impl Registry {
             ErrorKind::AlreadyExists => Error::AgentExists(agent.name.clone()),
             _ => Error::io(&dir)(e),
         })?;
-        fs::write_if_changed(
-            &self.home.instructions_file(&agent.name),
-            &format!(
+        let instructions = if agent.is_main() {
+            manager::INSTRUCTIONS.to_owned()
+        } else {
+            format!(
                 "# {}\n\nYou are {}. Role: {}\n",
                 agent.name, agent.name, agent.role
-            ),
-        )?;
+            )
+        };
+        fs::write_if_changed(&self.home.instructions_file(&agent.name), &instructions)?;
         self.save(agent)
     }
 
@@ -134,7 +137,11 @@ impl Registry {
         runtime::for_kind(agent.runtime).configure(&self.home, agent)
     }
 
-    fn change<T>(&self, name: &str, change: impl FnOnce(&mut Agent) -> T) -> Result<Agent> {
+    pub(crate) fn change<T>(
+        &self,
+        name: &str,
+        change: impl FnOnce(&mut Agent) -> T,
+    ) -> Result<Agent> {
         let mut agent = self.get(name)?;
         change(&mut agent);
         self.update(&agent)?;
@@ -146,8 +153,22 @@ impl Registry {
         self.sync(agent)
     }
 
-    fn validate(&self, agent: &Agent) -> Result<()> {
+    /// Passes if [`create`](Self::create) would accept the agent right now.
+    pub(crate) fn check_new(&self, agent: &Agent) -> Result<()> {
+        self.validate(agent)?;
+        if self.home.agent_dir(&agent.name).exists() {
+            return Err(Error::AgentExists(agent.name.clone()));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate(&self, agent: &Agent) -> Result<()> {
         validate_name(&agent.name)?;
+        if agent.is_main()
+            && !(agent.skills.is_empty() && agent.mcp.is_empty() && agent.workspace.is_none())
+        {
+            return Err(Error::MainAgentLimits);
+        }
         if let Some(workspace) = &agent.workspace
             && !(workspace.is_absolute() && workspace.is_dir())
         {

@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router"
-import { AgentFormPage } from "@/agents/agent-form-page"
+import { EditAgentPage, NewAgentPage } from "@/agents/agent-form-page"
 import { ChatPage } from "@/chat/chat-page"
 import { Shell } from "@/layout/shell"
 import { ActivityPage } from "@/pages/activity-page"
@@ -12,9 +12,10 @@ export function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<HomePage />} />
-        <Route path="agents/new" element={<AgentFormPage key="new" />} />
+        <Route path="new-agent" element={<NewAgentPage key="new" />} />
+        <Route path="new-agent/main" element={<NewAgentPage key="main" main />} />
         <Route path="agents/:name" element={<ChatPage />} />
-        <Route path="agents/:name/edit" element={<AgentFormPage />} />
+        <Route path="agents/:name/edit" element={<EditAgentPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="settings" element={<SettingsPage />} />

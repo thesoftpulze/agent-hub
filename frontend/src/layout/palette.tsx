@@ -11,7 +11,7 @@ import {
 import { useAgents } from "@/lib/queries"
 
 const pages = [
-  { name: "New agent", path: "/agents/new" },
+  { name: "New agent", path: "/new-agent" },
   { name: "Activity", path: "/activity" },
   { name: "Library", path: "/library" },
   { name: "Settings", path: "/settings" },

@@ -5,6 +5,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
+use crate::manager::MAIN;
 use crate::{Error, Home, Result};
 
 /// The contents of `agent.yaml`.
@@ -28,6 +29,10 @@ pub struct Agent {
 }
 
 impl Agent {
+    pub fn is_main(&self) -> bool {
+        self.name == MAIN
+    }
+
     pub fn workspace_dir(&self, home: &Home) -> PathBuf {
         self.workspace
             .clone()
@@ -90,16 +95,26 @@ impl FromStr for Color {
 pub enum RuntimeKind {
     #[serde(rename = "opencode")]
     OpenCode,
+    #[serde(rename = "claude-code")]
+    ClaudeCode,
 }
 
 impl RuntimeKind {
-    pub const ALL: [Self; 1] = [Self::OpenCode];
+    pub fn default_provider(self) -> &'static str {
+        match self {
+            Self::OpenCode => "opencode-go",
+            Self::ClaudeCode => "claude",
+        }
+    }
+
+    pub const ALL: [Self; 2] = [Self::OpenCode, Self::ClaudeCode];
 }
 
 impl fmt::Display for RuntimeKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::OpenCode => "opencode",
+            Self::ClaudeCode => "claude-code",
         })
     }
 }
@@ -108,10 +123,13 @@ impl FromStr for RuntimeKind {
     type Err = String;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        match name {
-            "opencode" => Ok(Self::OpenCode),
-            _ => Err(format!("unknown runtime '{name}', expected: opencode")),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|runtime| runtime.to_string() == name)
+            .ok_or_else(|| {
+                let names = Self::ALL.map(|runtime| runtime.to_string()).join(", ");
+                format!("unknown runtime '{name}', expected one of: {names}")
+            })
     }
 }
 

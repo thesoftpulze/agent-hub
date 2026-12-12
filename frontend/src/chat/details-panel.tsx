@@ -3,7 +3,7 @@ import { Link } from "react-router"
 import { toast } from "sonner"
 import { Avatar, StatusText } from "@/agents/avatar"
 import { Button } from "@/components/ui/button"
-import type { AgentDetails } from "@/lib/api"
+import { mainAgent, type AgentDetails } from "@/lib/api"
 import { useNewSession, useRestart } from "@/lib/queries"
 
 export function DetailsPanel({ agent }: { agent: AgentDetails }) {
@@ -27,8 +27,17 @@ export function DetailsPanel({ agent }: { agent: AgentDetails }) {
         <Fact label="Model">{agent.model}</Fact>
         <Fact label="Folder">{agent.workspace_dir}</Fact>
       </dl>
-      <Names title="Skills" names={agent.skills} />
-      <Names title="MCP servers" names={agent.mcp} />
+      {agent.name === mainAgent ? (
+        <p className="text-muted-foreground">
+          Can only manage your other agents. It has no shell or file access, and asks you before it
+          deletes anything or gives access.
+        </p>
+      ) : (
+        <>
+          <Names title="Skills" names={agent.skills} />
+          <Names title="MCP servers" names={agent.mcp} />
+        </>
+      )}
       <div className="flex flex-col gap-2">
         <Button asChild variant="outline">
           <Link to={`/agents/${agent.name}/edit`}>Edit</Link>

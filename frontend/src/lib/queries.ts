@@ -70,6 +70,12 @@ export const useRestart = () => useAgentMutation(api.restart)
 
 export const useNewSession = () => useMutation({ mutationFn: api.newSession })
 
+export const useAnswer = () =>
+  useMutation({
+    mutationFn: ({ ask, approved }: { ask: number; approved: boolean }) =>
+      api.answer(ask, approved),
+  })
+
 export const useCancel = () => useMutation({ mutationFn: api.cancel })
 
 export function useDeleteAgent() {

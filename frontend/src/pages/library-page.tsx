@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { Access, Agent, Library } from "@/lib/api"
+import { mainAgent, type Access, type Agent, type Library } from "@/lib/api"
 import { useAgents, useLibrary, useSetAccess, useSkill } from "@/lib/queries"
 
 const tabs = { skills: "Skills", mcp: "MCP servers", access: "Access" }
@@ -162,7 +162,7 @@ function AccessMatrix({ library, agents }: Props) {
             </tr>
           </thead>
           <tbody>
-            {agents.map((agent) => (
+            {agents.filter(({ name }) => name !== mainAgent).map((agent) => (
               <tr key={agent.name} className="border-b">
                 <th scope="row" className="p-2 text-left font-semibold">
                   {agent.name}

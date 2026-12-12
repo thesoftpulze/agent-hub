@@ -3,8 +3,8 @@ import { PlusIcon, SearchIcon } from "lucide-react"
 import { Link, NavLink } from "react-router"
 import { Avatar } from "@/agents/avatar"
 import { Button } from "@/components/ui/button"
-import type { Agent, Entry } from "@/lib/api"
-import { toolLabel } from "@/lib/format"
+import { mainAgent, type Agent, type Entry } from "@/lib/api"
+import { isEnding, toolLabel } from "@/lib/format"
 import { useActivity, useAgents } from "@/lib/queries"
 
 const itemClass =
@@ -13,6 +13,8 @@ const itemClass =
 export function Sidebar({ onSearch }: { onSearch: () => void }) {
   const agents = useAgents()
   const activity = useActivity()
+  const main = agents.data?.find(({ name }) => name === mainAgent)
+  const others = agents.data?.filter(({ name }) => name !== mainAgent)
   return (
     <nav
       aria-label="Agents and pages"
@@ -28,38 +30,36 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
         <span className="flex-1 text-left">Search</span>
         <kbd className="font-sans text-[13px]">⌘K</kbd>
       </button>
+      {main && <AgentLink agent={main} activity={activity.data} />}
+      {agents.data && !main && (
+        <Link to="/new-agent/main" className={`${itemClass} min-h-12 py-1.5`}>
+          <Avatar name={mainAgent} />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Set up main</span>
+            <span className="block text-[13px] text-muted-foreground">
+              An agent that manages the others
+            </span>
+          </span>
+        </Link>
+      )}
       <div className="flex flex-col">
         <div className="flex items-center">
-          <h2 className="flex-1 pl-2 text-sm font-semibold text-muted-foreground">
-            Agents
-          </h2>
+          <h2 className="flex-1 pl-2 text-sm font-semibold text-muted-foreground">Agents</h2>
           <Button asChild variant="ghost" size="icon">
-            <Link to="/agents/new" aria-label="New agent">
+            <Link to="/new-agent" aria-label="New agent">
               <PlusIcon />
             </Link>
           </Button>
         </div>
-        {agents.data?.map((agent) => (
-          <NavLink
-            key={agent.name}
-            to={`/agents/${agent.name}`}
-            className={`${itemClass} min-h-12 py-1.5`}
-          >
-            <Avatar {...agent} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{agent.name}</span>
-              <span className="block truncate text-[13px] text-muted-foreground">
-                {currentLine(agent, activity.data)}
-              </span>
-            </span>
-          </NavLink>
+        {others?.map((agent) => (
+          <AgentLink key={agent.name} agent={agent} activity={activity.data} />
         ))}
         {agents.error && (
           <p role="alert" className="px-2 text-[13px] text-destructive">
             {agents.error.message}
           </p>
         )}
-        {agents.data?.length === 0 && (
+        {others?.length === 0 && (
           <p className="px-2 text-[13px] text-muted-foreground">No agents yet.</p>
         )}
       </div>
@@ -69,6 +69,20 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
         <PageLink to="/settings">Settings</PageLink>
       </div>
     </nav>
+  )
+}
+
+function AgentLink({ agent, activity }: { agent: Agent; activity?: Entry[] }) {
+  return (
+    <NavLink to={`/agents/${agent.name}`} className={`${itemClass} min-h-12 py-1.5`}>
+      <Avatar {...agent} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{agent.name}</span>
+        <span className="block truncate text-[13px] text-muted-foreground">
+          {currentLine(agent, activity)}
+        </span>
+      </span>
+    </NavLink>
   )
 }
 
@@ -83,8 +97,18 @@ function PageLink({ to, children }: { to: string; children: ReactNode }) {
 /** What the agent is doing now, or its role when it is idle. */
 function currentLine(agent: Agent, activity: Entry[] = []) {
   if (agent.status !== "busy") return agent.role
-  const latest = activity.find(
-    (entry) => entry.agent === agent.name && entry.kind !== "user"
-  )
+  const entries = activity.filter((entry) => entry.agent === agent.name)
+  if (isWaiting(entries)) return "Waiting for your answer"
+  const latest = entries.find(({ kind }) => kind !== "user" && kind !== "main")
   return latest?.kind === "tool" ? toolLabel(latest.body) : "Working…"
+}
+
+function isWaiting(entries: Entry[]) {
+  const answered = new Set(
+    entries.map((entry) => (entry.kind === "answer" ? entry.body.ask : undefined))
+  )
+  const ended = new Set(entries.filter(isEnding).map(({ turn }) => turn))
+  return entries.some(
+    ({ id, turn, kind }) => kind === "ask" && !answered.has(id) && !ended.has(turn)
+  )
 }

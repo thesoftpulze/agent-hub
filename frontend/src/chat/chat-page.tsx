@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { PanelRightIcon } from "lucide-react"
-import { useParams } from "react-router"
+import { Navigate, useParams } from "react-router"
 import { Composer } from "@/chat/composer"
 import { DetailsPanel } from "@/chat/details-panel"
 import { Thread } from "@/chat/thread"
@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Notice, PageBody, PageHeader } from "@/layout/page"
 import { panelClass } from "@/layout/shell"
 import type { AgentDetails } from "@/lib/api"
-import { useAgent, useHistory } from "@/lib/queries"
+import { useAgent, useAgents, useHistory } from "@/lib/queries"
 import { useMediaQuery } from "@/lib/use-media-query"
 
 const pageSize = 200
@@ -18,6 +18,10 @@ const pageSize = 200
 export function ChatPage() {
   const { name = "" } = useParams()
   const agent = useAgent(name)
+  const agents = useAgents()
+  if (agents.data && !agents.isFetching && !agents.data.some((other) => other.name === name)) {
+    return <Navigate to="/" replace />
+  }
   if (agent.data) return <Chat key={name} agent={agent.data} />
   return (
     <main className={panelClass}>

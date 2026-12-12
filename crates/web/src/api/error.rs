@@ -6,8 +6,11 @@ pub fn shown(error: Error) -> laravel::Error {
         Error::AgentNotFound(_) | Error::UnknownSkill { .. } | Error::UnknownMcpServer { .. } => {
             404
         }
-        Error::AgentExists(_) | Error::AgentStopped(_) => 409,
-        Error::InvalidName(_) | Error::InvalidWorkspace(_) | Error::InvalidFile { .. } => 422,
+        Error::AgentExists(_) | Error::AgentStopped(_) | Error::NotWaiting => 409,
+        Error::InvalidName(_)
+        | Error::InvalidWorkspace(_)
+        | Error::InvalidFile { .. }
+        | Error::MainAgentLimits => 422,
         _ => 500,
     };
     laravel::abort_with(status, error.to_string())

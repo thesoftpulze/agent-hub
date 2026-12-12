@@ -4,8 +4,8 @@ An agent picks a **runtime** (the CLI that actually runs it) and a **provider + 
 
 | Runtime | Providers | Status |
 |---|---|---|
-| `opencode` | OpenCode Go, OpenCode Zen, OpenRouter, OpenAI API, ChatGPT Plus/Pro subscription | First (default: OpenCode Go) |
-| `claude-code` | Claude Pro/Max subscription, Claude API key | Phase 5 |
+| `opencode` | OpenCode Go, OpenCode Zen, OpenRouter, OpenAI API, ChatGPT Plus/Pro subscription | Works (default: OpenCode Go) |
+| `claude-code` | `claude`: the account `claude` is signed in to, such as a Pro/Max subscription. `anthropic-api`: pay per use with `ANTHROPIC_API_KEY` | Works |
 | `codex` | ChatGPT subscription through OpenAI's own CLI | Optional, later |
 
 ## Claude subscription constraint
@@ -21,11 +21,26 @@ Each turn runs `opencode run --standalone --format json` (opencode 2.x) in the a
 - opencode also reads `opencode.json`, `.opencode/` and `AGENTS.md` from the workspace and its parent folders, so a project's own config applies to an agent working there.
 - `run` cannot ask for permission: anything set to "ask" is rejected.
 - Text and tool calls arrive once finished, not word by word. Live typing in the UI will need opencode's server API.
-- Stopping the process also stops any command the agent was running.
+
+## How `claude-code` is run
+
+Each turn runs the official, unmodified `claude --print --output-format stream-json` in the agent's workspace. Its settings, MCP servers and skill links are in `agents/<name>/claude/`.
+
+- Your own Claude settings, skills, hooks, MCP servers, connectors, memory and `~/.claude/CLAUDE.md` are not visible to agents. The login is shared.
+- A workspace's own `CLAUDE.md`, `AGENTS.md` and `.claude/` apply, including its hooks. Its `.mcp.json` does not. Only point an agent at folders you trust.
+- The agent can run shell commands, and edit files in its workspace. File tools can't reach outside it, but the shell can. Anything that would ask for permission is refused.
+- `AGENTS.md` is read again for every message, so changes apply to running conversations too.
+- Models are `sonnet`, `opus`, `haiku` and `fable`, always the latest version of each. Which ones work depends on your plan.
+- Agents on the `claude` provider never see `ANTHROPIC_API_KEY`, because `claude` would use the key instead of the subscription.
+- Claude Code deletes conversations after 30 days without use by default. The agent then asks for a new session; the chat history in the hub stays.
+
+## Stopping
+
+Agent Hub asks the CLI to stop and waits for it, up to 5 seconds. The CLI then also stops the commands it was running, which would otherwise be left behind.
 
 ## Credentials
 
-- Each runtime keeps its own login (`opencode` → `/connect`, `claude` → its own login).
+- Each runtime keeps its own login (`opencode auth login`, `claude auth login`).
 - Subscription logins need a one-time browser sign-in on the machine. On a VPS, use the CLI's login flow over SSH or copy credentials once.
 - Agent Hub never writes API keys into `agent.yaml`.
 

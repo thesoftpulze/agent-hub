@@ -40,6 +40,9 @@ pub enum Command {
         #[arg(long, default_value_t = 50)]
         limit: u32,
     },
+    /// Started by the main agent's runtime
+    #[command(name = agent_core::tool_server::COMMAND, hide = true)]
+    HubTools,
 }
 
 #[derive(Subcommand)]
@@ -66,10 +69,12 @@ pub struct CreateAgent {
     /// sky, coral, lilac, moss, rose or mint
     #[arg(long, default_value_t)]
     pub color: Color,
+    /// opencode or claude-code
     #[arg(long, default_value_t = RuntimeKind::OpenCode)]
     pub runtime: RuntimeKind,
-    #[arg(long, default_value = "opencode-go")]
-    pub provider: String,
+    /// [default: opencode-go, or claude for claude-code]
+    #[arg(long)]
+    pub provider: Option<String>,
     #[arg(long)]
     pub model: String,
     /// Existing folder to work in [default: a new folder of the agent's own]

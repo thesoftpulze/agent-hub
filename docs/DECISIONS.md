@@ -25,3 +25,9 @@
 | 21 | 2026-12-13 | The hub only listens on loopback addresses until auth exists | Anyone who can reach it can run commands through an agent |
 | 22 | 2026-12-13 | Every finished turn ends with a saved done, error or stopped entry | The UI can tell running, waiting and finished turns apart after a reload or crash |
 | 23 | 2026-12-13 | Skills and MCP servers are added as files, not in the UI | Files first; MCP definitions run commands, so the browser should not create them before auth exists |
+| 24 | 2026-12-13 | Groups are postponed | Not needed for now; one-to-one chat and the main agent cover daily use |
+| 25 | 2026-12-13 | The main agent gets hub tools over MCP instead of `agentctl` in a shell | A shell limited to one command is easy to escape; with no shell the hub can enforce confirmations |
+| 26 | 2026-12-13 | Choosing a workspace folder and replacing instructions also need confirmation | A folder gives access to its files, and replaced instructions can't be recovered |
+| 27 | 2026-12-13 | `claude-code` runs the official `claude` CLI and shares its login, with the user's own settings left out | Subscriptions may only be used through Anthropic's own tools; a separate config folder would need a login per agent |
+| 28 | 2026-12-13 | Subscription and API key are separate providers for `claude-code` | `claude` silently prefers an API key, which would cost money without the user choosing it |
+| 29 | 2026-12-13 | The main agent can create agents on any runtime | Each agent should get the runtime and model that fit its work |

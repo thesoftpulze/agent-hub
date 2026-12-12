@@ -2,6 +2,8 @@
 
 Status: agreed, including the look. Reference: [clickable mockups](https://claude.ai/artifact/PDx9Grc1v3kNbZi4kQDdgT) (private).
 
+Groups are postponed. Their design stays here for later.
+
 ## Layout
 
 Slack-style, three columns: sidebar, chat in the middle, a details panel on the right that can be toggled.
@@ -80,7 +82,7 @@ See [DECISIONS.md](DECISIONS.md) #10-15 for the reasons.
 
 ## Built so far
 
-Agent chat, create/edit agent, Library, Activity, Settings, ⌘K and both themes. Groups and the main agent come in phase 4, auth in phase 5. Build phases are in [PLAN.md](PLAN.md).
+Agent chat, main agent with confirmations, create/edit agent, Library, Activity, Settings, ⌘K and both themes. Auth comes in phase 5. Build phases are in [PLAN.md](PLAN.md).
 
 Differences from the mockups:
 

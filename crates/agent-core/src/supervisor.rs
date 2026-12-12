@@ -1,12 +1,14 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use tokio::sync::{Notify, broadcast};
+use tokio::sync::{Notify, broadcast, oneshot};
 
 use crate::lock::AgentLock;
-use crate::runtime::{self, Event, Runtime, RuntimeInfo};
-use crate::store::{Content, Entry, Store};
-use crate::{Error, Registry, Result, RuntimeKind};
+use crate::manager::Tools;
+use crate::runtime::{self, Event, EventStream, InfoFuture, Runtime, RuntimeInfo};
+use crate::store::{Answer, Ask, Content, Entry, Store};
+use crate::tool_server::ToolServer;
+use crate::{Agent, Error, Registry, Result, RuntimeKind};
 
 type RuntimeFactory = fn(RuntimeKind) -> Box<dyn Runtime>;
 
@@ -21,6 +23,8 @@ struct Shared {
     store: Store,
     runtimes: RuntimeFactory,
     workers: Mutex<HashMap<String, Worker>>,
+    /// Questions waiting for the user, by the id of their entry.
+    questions: Mutex<HashMap<i64, Question>>,
     updates: broadcast::Sender<Update>,
 }
 
@@ -36,6 +40,12 @@ struct Job {
     turn: i64,
     message: String,
     cancel: Arc<Notify>,
+}
+
+struct Question {
+    agent: String,
+    turn: i64,
+    answer: oneshot::Sender<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
@@ -54,8 +64,16 @@ pub enum Status {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Update {
     Entry(Entry),
-    Status { agent: String, status: Status },
-    TurnEnded { agent: String, turn: i64 },
+    Status {
+        agent: String,
+        status: Status,
+    },
+    TurnEnded {
+        agent: String,
+        turn: i64,
+    },
+    /// The main agent created, changed or deleted an agent.
+    AgentsChanged,
 }
 
 impl Supervisor {
@@ -70,6 +88,7 @@ impl Supervisor {
                 store,
                 runtimes,
                 workers: Mutex::default(),
+                questions: Mutex::default(),
                 updates: broadcast::channel(1024).0,
             }),
         }
@@ -81,12 +100,23 @@ impl Supervisor {
 
     /// What each runtime offers, or why it can't be used.
     pub async fn runtimes(&self) -> Vec<(RuntimeKind, Result<RuntimeInfo>)> {
+        let checks = RuntimeKind::ALL.map(|kind| (kind, tokio::spawn(self.load_info(kind))));
         let mut runtimes = Vec::new();
-        for kind in RuntimeKind::ALL {
-            let info = (self.shared.runtimes)(kind).info(self.registry().home());
-            runtimes.push((kind, info.await));
+        for (kind, check) in checks {
+            let info = check
+                .await
+                .unwrap_or_else(|error| Err(Error::Runtime(error.to_string())));
+            runtimes.push((kind, info));
         }
         runtimes
+    }
+
+    pub(crate) async fn runtime_info(&self, kind: RuntimeKind) -> Result<RuntimeInfo> {
+        self.load_info(kind).await
+    }
+
+    fn load_info(&self, kind: RuntimeKind) -> InfoFuture {
+        (self.shared.runtimes)(kind).info(self.registry().home())
     }
 
     pub fn store(&self) -> &Store {
@@ -108,13 +138,21 @@ impl Supervisor {
     /// Queues a message and returns the id of its turn. Must be called inside a Tokio
     /// runtime. The turn runs to its end whether or not anyone is subscribed.
     pub fn send(&self, agent: &str, message: &str) -> Result<i64> {
+        self.start_turn(agent, message, Content::User(message.to_owned()))
+    }
+
+    pub(crate) fn send_from_main(&self, agent: &str, message: &str) -> Result<i64> {
+        self.start_turn(agent, message, Content::Main(message.to_owned()))
+    }
+
+    fn start_turn(&self, agent: &str, message: &str, content: Content) -> Result<i64> {
         self.shared.registry.get(agent)?;
         let mut workers = self.shared.workers();
         let worker = workers.entry(agent.to_owned()).or_default();
         if worker.status == Status::Stopped {
             return Err(Error::AgentStopped(agent.to_owned()));
         }
-        let entry = self.shared.store.start_turn(agent, message)?;
+        let entry = self.shared.store.start_turn(agent, &content)?;
         let turn = entry.turn;
         self.shared.publish(Update::Entry(entry));
         let job = Job {
@@ -159,6 +197,43 @@ impl Supervisor {
         }
     }
 
+    /// Answers a question from the main agent. `ask` is the id of its [`Content::Ask`] entry.
+    pub fn answer(&self, ask: i64, approved: bool) -> Result<()> {
+        let question = self.shared.questions().remove(&ask);
+        let Question {
+            agent,
+            turn,
+            answer,
+        } = question.ok_or(Error::NotWaiting)?;
+        let content = Content::Answer(Answer { ask, approved });
+        self.shared.record(&agent, turn, content)?;
+        let _ = answer.send(approved);
+        Ok(())
+    }
+
+    /// Waits for the user's answer. Stopping the turn withdraws the question.
+    pub(crate) async fn confirm(&self, agent: &str, turn: i64, ask: Ask) -> Result<bool> {
+        let (answer, answered) = oneshot::channel();
+        let entry = self.shared.store.add(agent, turn, &Content::Ask(ask))?;
+        let _withdraw = Withdraw(&self.shared, entry.id);
+        self.shared.questions().insert(
+            entry.id,
+            Question {
+                agent: agent.to_owned(),
+                turn,
+                answer,
+            },
+        );
+        self.shared.publish(Update::Entry(entry));
+        Ok(answered.await.unwrap_or(false))
+    }
+
+    pub(crate) fn record_action(&self, agent: &str, turn: i64, text: String) -> Result<()> {
+        self.shared.record(agent, turn, Content::Action(text))?;
+        self.shared.publish(Update::AgentsChanged);
+        Ok(())
+    }
+
     /// Makes the next message start a conversation without the earlier context.
     pub fn new_session(&self, agent: &str) -> Result<()> {
         self.shared.registry.get(agent)?;
@@ -177,7 +252,21 @@ impl Supervisor {
     }
 }
 
+struct Withdraw<'a>(&'a Shared, i64);
+
+impl Drop for Withdraw<'_> {
+    fn drop(&mut self) {
+        self.0.questions().remove(&self.1);
+    }
+}
+
 impl Shared {
+    fn questions(&self) -> MutexGuard<'_, HashMap<i64, Question>> {
+        self.questions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn workers(&self) -> MutexGuard<'_, HashMap<String, Worker>> {
         self.workers.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -256,15 +345,51 @@ impl Shared {
         Ok(())
     }
 
-    async fn run_turn(&self, agent: &str, job: &Job) -> Result<()> {
-        let home = self.registry.home();
-        let _lock = AgentLock::acquire(home, agent).await?;
+    async fn run_turn(self: &Arc<Self>, agent: &str, job: &Job) -> Result<()> {
+        let _lock = tokio::select! {
+            () = job.cancel.notified() => return self.record(agent, job.turn, Content::Stopped),
+            lock = AgentLock::acquire(self.registry.home(), agent) => lock?,
+        };
         let agent = self.registry.get(agent)?;
         self.close_abandoned_turns(&agent.name, job.turn)?;
         self.registry.sync(&agent)?;
+
         let session = self.store.session(&agent.name, agent.runtime)?;
-        let mut events =
-            (self.runtimes)(agent.runtime).send(home, &agent, &job.message, session.as_deref())?;
+        let tools = agent.is_main().then(ToolServer::open).transpose()?;
+        let mut events = (self.runtimes)(agent.runtime).send(
+            self.registry.home(),
+            &agent,
+            &job.message,
+            session.as_deref(),
+            tools.as_ref().map(ToolServer::socket),
+        )?;
+        let result = tokio::select! {
+            () = job.cancel.notified() => self.record(&agent.name, job.turn, Content::Stopped),
+            result = self.record_events(&agent, job.turn, &mut events) => result,
+            result = self.serve(tools.as_ref(), job.turn) => result,
+        };
+        // Keeps the lock until the runtime has stopped.
+        events.close();
+        while events.recv().await.is_some() {}
+        result
+    }
+
+    async fn serve(self: &Arc<Self>, server: Option<&ToolServer>, turn: i64) -> Result<()> {
+        let Some(server) = server else {
+            return std::future::pending().await;
+        };
+        let supervisor = Supervisor {
+            shared: self.clone(),
+        };
+        server.serve(Tools::new(supervisor, turn)).await
+    }
+
+    async fn record_events(
+        &self,
+        agent: &Agent,
+        turn: i64,
+        events: &mut EventStream,
+    ) -> Result<()> {
         while let Some(event) = events.recv().await {
             let content = match event {
                 Event::Session(session) => {
@@ -274,10 +399,10 @@ impl Shared {
                 }
                 Event::Text(text) => Content::Agent(text),
                 Event::ToolCall(call) => Content::Tool(call),
-                Event::Done => return self.record(&agent.name, job.turn, Content::Done),
+                Event::Done => return self.record(&agent.name, turn, Content::Done),
                 Event::Error(message) => return Err(Error::Turn(message)),
             };
-            self.record(&agent.name, job.turn, content)?;
+            self.record(&agent.name, turn, content)?;
         }
         Err(Error::Turn("the runtime stopped without finishing".into()))
     }
@@ -286,11 +411,7 @@ impl Shared {
 async fn work(shared: Arc<Shared>, agent: String, first: Job) {
     let mut next = Some(first);
     while let Some(job) = next {
-        let result = tokio::select! {
-            () = job.cancel.notified() => shared.record(&agent, job.turn, Content::Stopped),
-            result = shared.run_turn(&agent, &job) => result,
-        };
-        let status = match result {
+        let status = match shared.run_turn(&agent, &job).await {
             Ok(()) => Status::Idle,
             Err(error) => {
                 let _ = shared.record(&agent, job.turn, Content::Error(error.to_string()));

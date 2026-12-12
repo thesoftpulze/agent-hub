@@ -1,5 +1,5 @@
 import { cn } from "cn"
-import type { Color, Status } from "@/lib/api"
+import { mainAgent, type Color, type Status } from "@/lib/api"
 
 export const colorValues: Record<Color, string> = {
   sky: "#86b4d8",
@@ -9,6 +9,8 @@ export const colorValues: Record<Color, string> = {
   rose: "#d79ab2",
   mint: "#86c2b1",
 }
+
+const mainColor = "#d3bb8b"
 
 const statusLabels: Record<Status, string> = {
   idle: "Idle",
@@ -28,7 +30,7 @@ export function Avatar({
   status?: Status
   large?: boolean
 }) {
-  const value = colorValues[color]
+  const value = name === mainAgent ? mainColor : colorValues[color]
   return (
     <span
       className={cn(

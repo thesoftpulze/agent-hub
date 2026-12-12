@@ -5,7 +5,7 @@ import { Avatar } from "@/agents/avatar"
 import { Chip, Notice, PageBody, PageHeader } from "@/layout/page"
 import { panelClass } from "@/layout/shell"
 import type { Entry } from "@/lib/api"
-import { firstLine, formatTime, plainFirstLine, toolLabel } from "@/lib/format"
+import { firstLine, formatTime, isShownElsewhere, plainFirstLine, toolLabel } from "@/lib/format"
 import { useActivity, useAgents } from "@/lib/queries"
 
 export function ActivityPage() {
@@ -13,7 +13,7 @@ export function ActivityPage() {
   const activity = useActivity()
   const [only, setOnly] = useState<string | null>(null)
   const entries = activity.data?.filter(
-    (entry) => entry.kind !== "done" && (!only || entry.agent === only)
+    (entry) => isShown(entry) && (!only || entry.agent === only)
   )
   return (
     <main className={panelClass}>
@@ -71,6 +71,11 @@ export function ActivityPage() {
   )
 }
 
+function isShown(entry: Entry) {
+  if (entry.kind === "tool") return !isShownElsewhere(entry.body)
+  return entry.kind !== "done"
+}
+
 function isFailure(entry: Entry) {
   return entry.kind === "error" || (entry.kind === "tool" && !!entry.body.error)
 }
@@ -79,12 +84,20 @@ function summary(entry: Entry) {
   switch (entry.kind) {
     case "user":
       return `You: ${firstLine(entry.body)}`
+    case "main":
+      return `main: ${firstLine(entry.body)}`
     case "agent":
       return plainFirstLine(entry.body)
     case "error":
       return firstLine(entry.body)
     case "tool":
       return toolLabel(entry.body)
+    case "ask":
+      return `Asked: ${entry.body.text}`
+    case "answer":
+      return entry.body.approved ? "You confirmed" : "You declined"
+    case "action":
+      return entry.body
     case "stopped":
       return "Stopped"
     case "done":

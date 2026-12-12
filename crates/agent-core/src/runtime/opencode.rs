@@ -1,15 +1,14 @@
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::process::{Child, Command};
-use tokio::sync::mpsc;
+use tokio::process::Command;
 
-use super::{Event, EventStream, InfoFuture, Model, Runtime, RuntimeInfo};
+use super::process::{self, shorten};
+use super::{Event, EventStream, HUB_SERVER, InfoFuture, Model, Runtime, RuntimeInfo};
 use crate::mcp::McpServer;
 use crate::store::ToolCall;
+use crate::tool_server::{COMMAND, SOCKET_VARIABLE};
 use crate::{Agent, Error, Home, Result, fs, linker};
 
 pub struct OpenCode {
@@ -45,6 +44,7 @@ impl Runtime for OpenCode {
         agent: &Agent,
         message: &str,
         session: Option<&str>,
+        tools: Option<&Path>,
     ) -> Result<EventStream> {
         let mut command = Command::new(&self.program);
         command
@@ -54,27 +54,15 @@ impl Runtime for OpenCode {
             // and MCP servers away from the agent.
             .env("OPENCODE_CONFIG_DIR", config_dir(home, agent))
             .env("NO_COLOR", "1")
-            .current_dir(agent.workspace_dir(home))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
+            .current_dir(agent.workspace_dir(home));
         if let Some(session) = session {
             command.args(["--session", session]);
         }
-        let child = command.spawn().map_err(start_error(&self.program))?;
-
-        let (events, stream) = mpsc::channel(64);
-        let message = message.to_owned();
-        tokio::spawn(async move {
-            tokio::select! {
-                () = events.closed() => {}
-                last = run_turn(child, message, &events) => {
-                    let _ = events.send(last).await;
-                }
-            }
-        });
-        Ok(stream)
+        if let Some(socket) = tools {
+            command.env(SOCKET_VARIABLE, socket);
+        }
+        let mut has_session = false;
+        process::run(command, message, move |line| read(line, &mut has_session))
     }
 
     fn info(&self, home: &Home) -> InfoFuture {
@@ -96,16 +84,13 @@ impl Runtime for OpenCode {
 }
 
 async fn list(program: &Path, config_dir: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(args)
         .env("OPENCODE_CONFIG_DIR", config_dir)
         .env("NO_COLOR", "1")
-        .current_dir(config_dir)
-        .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(start_error(program))?;
+        .current_dir(config_dir);
+    let output = process::output(command).await?;
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     } else {
@@ -116,11 +101,6 @@ async fn list(program: &Path, config_dir: &Path, args: &[&str]) -> Result<String
             message.trim()
         )))
     }
-}
-
-fn start_error(program: &Path) -> impl FnOnce(std::io::Error) -> Error {
-    let program = program.display().to_string();
-    move |source| Error::RuntimeStart { program, source }
 }
 
 fn parse_model(line: &str) -> Option<Model> {
@@ -136,6 +116,9 @@ fn config_dir(home: &Home, agent: &Agent) -> PathBuf {
 }
 
 fn config(home: &Home, agent: &Agent) -> Result<Value> {
+    if agent.is_main() {
+        return main_config();
+    }
     let skill_links = config_dir(home, agent).join("skills");
     let rule = |action: &str, resource: &str, effect: &str| json!({ "action": action, "resource": resource, "effect": effect });
 
@@ -160,6 +143,30 @@ fn config(home: &Home, agent: &Agent) -> Result<Value> {
         "$schema": "https://opencode.ai/config.json",
         "permissions": permissions,
         "mcp": { "servers": servers },
+    }))
+}
+
+/// Only the hub's tools: no shell, files, web or subagents.
+fn main_config() -> Result<Value> {
+    let program = std::env::current_exe().map_err(Error::io(Path::new("current program")))?;
+    let mut environment = Map::new();
+    environment.insert(
+        SOCKET_VARIABLE.into(),
+        format!("{{env:{SOCKET_VARIABLE}}}").into(),
+    );
+    Ok(json!({
+        "$schema": "https://opencode.ai/config.json",
+        "permissions": [
+            { "action": "*", "resource": "*", "effect": "deny" },
+            { "action": format!("{HUB_SERVER}_*"), "resource": "*", "effect": "allow" },
+        ],
+        "mcp": { "servers": { HUB_SERVER: {
+            "type": "local",
+            "command": [program, COMMAND],
+            "environment": environment,
+            "codemode": false,
+            "protocol": "legacy",
+        }}},
     }))
 }
 
@@ -206,57 +213,17 @@ struct Line {
     error: Value,
 }
 
-async fn run_turn(mut child: Child, message: String, events: &mpsc::Sender<Event>) -> Event {
-    let (Some(mut stdin), Some(stdout), Some(mut stderr)) =
-        (child.stdin.take(), child.stdout.take(), child.stderr.take())
-    else {
-        unreachable!("all three streams are piped");
+fn read(line: &str, has_session: &mut bool) -> Vec<Event> {
+    let Ok(line) = serde_json::from_str::<Line>(line) else {
+        return Vec::new();
     };
-
-    let input = async move {
-        // Fails only if opencode exits early, which is reported through its exit status.
-        let _ = stdin.write_all(message.as_bytes()).await;
-    };
-    let diagnostics = async {
-        let mut bytes = Vec::new();
-        let _ = stderr.read_to_end(&mut bytes).await;
-        String::from_utf8_lossy(&bytes).trim().to_owned()
-    };
-    let output = async {
-        let mut lines = BufReader::new(stdout).lines();
-        let mut session_sent = false;
-        let mut failure = None;
-        while let Ok(Some(line)) = lines.next_line().await {
-            let Ok(line) = serde_json::from_str::<Line>(&line) else {
-                continue;
-            };
-            if let Some(session) = &line.session
-                && !session_sent
-            {
-                session_sent = true;
-                let _ = events.send(Event::Session(session.clone())).await;
-            }
-            match parse(&line) {
-                Some(Event::Error(message)) => failure = Some(message),
-                Some(event) => {
-                    let _ = events.send(event).await;
-                }
-                None => {}
-            }
-        }
-        failure
-    };
-
-    let ((), diagnostics, failure) = tokio::join!(input, diagnostics, output);
-    match (child.wait().await, failure) {
-        (_, Some(message)) => Event::Error(message),
-        (Ok(status), None) if status.success() => Event::Done,
-        (Ok(status), None) if diagnostics.is_empty() => {
-            Event::Error(format!("opencode failed ({status})"))
-        }
-        (Ok(status), None) => Event::Error(format!("opencode failed ({status}): {diagnostics}")),
-        (Err(error), None) => Event::Error(format!("opencode failed: {error}")),
-    }
+    let session = line.session.clone().filter(|_| !*has_session);
+    *has_session |= session.is_some();
+    session
+        .map(Event::Session)
+        .into_iter()
+        .chain(parse(&line))
+        .collect()
 }
 
 fn parse(line: &Line) -> Option<Event> {
@@ -274,15 +241,6 @@ fn parse(line: &Line) -> Option<Event> {
         }
         "error" => Some(Event::Error(describe(&line.error))),
         _ => None,
-    }
-}
-
-/// Keeps history small when a tool returns a whole file or log.
-fn shorten(output: &str) -> String {
-    const LIMIT: usize = 4000;
-    match output.char_indices().nth(LIMIT) {
-        Some((end, _)) => format!("{}\n… shortened", &output[..end]),
-        None => output.to_owned(),
     }
 }
 

@@ -19,10 +19,14 @@ export function SettingsPage() {
               <div className="min-w-0 flex-[1_1_240px]">
                 <h3 className="font-semibold">{name}</h3>
                 <p className="wrap-anywhere text-muted-foreground">
-                  {error ?? signedIn(info?.providers ?? [])}
+                  {error ?? signedIn(name, info?.providers ?? [])}
                 </p>
               </div>
-              {error ? <span className="text-destructive">Not working</span> : <span>Ready</span>}
+              {error ? (
+                <span className="text-destructive">Not working</span>
+              ) : (
+                <span>{info?.providers.length ? "Ready" : "Not signed in"}</span>
+              )}
             </div>
           ))}
         </Section>
@@ -54,8 +58,13 @@ export function SettingsPage() {
   )
 }
 
-function signedIn(providers: { name: string }[]) {
+const signInCommands: Record<string, string> = {
+  opencode: "opencode auth login",
+  "claude-code": "claude auth login",
+}
+
+function signedIn(runtime: string, providers: { name: string }[]) {
   return providers.length > 0
     ? `Signed in to ${providers.map(({ name }) => name).join(", ")}`
-    : "Not signed in to any provider. Run opencode auth login in a terminal."
+    : `Run ${signInCommands[runtime]} in a terminal to use it.`
 }

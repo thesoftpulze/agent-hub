@@ -1,6 +1,6 @@
 # Agent Hub
 
-Personal, self-hosted, browser-first hub for running named AI agents in parallel. Early stage: one-to-one chat works in the browser (`web` + `frontend`) and the terminal (`agentctl`) with the `opencode` runtime. No groups, main agent or auth yet.
+Personal, self-hosted, browser-first hub for running named AI agents in parallel. Early stage: one-to-one chat works in the browser (`web` + `frontend`) and the terminal (`agentctl`) with the `opencode` and `claude-code` runtimes, and a main agent manages the others. No auth yet; groups are postponed.
 
 ## Read first
 
@@ -12,7 +12,7 @@ Personal, self-hosted, browser-first hub for running named AI agents in parallel
 
 ## Current focus
 
-Phase 4 (groups + main agent) in docs/PLAN.md. The UI for both is agreed; see docs/UI.md.
+Phase 5 in docs/PLAN.md: `claude-code` is done; sign-in, systemd and the VPS are next.
 
 ## Working rules
 

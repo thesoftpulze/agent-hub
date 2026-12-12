@@ -39,9 +39,7 @@ agents/
     agent.yaml             # definition (see below)
     AGENTS.md              # role instructions
     workspace/             # where the agent works, unless agent.yaml names another folder
-    opencode/              # generated: config and skill links for the runtime
-groups/
-  <name>.yaml              # members
+    opencode/ or claude/   # generated: config and skill links for the runtime
 hub.db                     # SQLite: history (messages and tool calls) and sessions
 ```
 
@@ -68,32 +66,26 @@ env:
   API_TOKEN: ${API_TOKEN}  # read from Agent Hub's environment when the agent runs
 ```
 
-### `groups/<name>.yaml`
-
-```yaml
-name: backend-team
-members: [sam, ria]
-```
-
 ## Core components (`agent-core`)
 
 ### Registry
-Loads, creates, updates and deletes agents and groups. Validates `agent.yaml` (unknown skills, MCP servers or runtimes are errors).
+Loads, creates, updates and deletes agents. Validates `agent.yaml` (unknown skills, MCP servers or runtimes are errors).
 
 ### Linker
 - **Skills:** creates symlinks from `shared/skills/<skill>` into the folder the agent's runtime reads skills from. Removing access means removing the link.
-- **MCP:** generates the MCP config in the runtime's own format (for example `opencode.json` or `.mcp.json`) from `shared/mcp/*.yaml`, including only the agent's allowed servers. MCP servers are still defined once; only the generated file is per agent.
+- **MCP:** generates the MCP config in the runtime's own format (for example `opencode.json` or `claude/mcp.json`) from `shared/mcp/*.yaml`, including only the agent's allowed servers. MCP servers are still defined once; only the generated file is per agent.
 
 ### Runtime trait
 ```rust
 trait Runtime {
     fn configure(&self, home: &Home, agent: &Agent) -> Result<()>;
-    fn send(&self, home: &Home, agent: &Agent, message: &str, session: Option<&str>)
+    fn send(&self, home: &Home, agent: &Agent, message: &str, session: Option<&str>,
+            tools: Option<&Path>)   // socket with the main agent's tools
         -> Result<EventStream>;   // session id, text, tool calls, then done or error
     fn info(&self, home: &Home) -> InfoFuture;   // logged-in providers and models
 }
 ```
-Implementations: `opencode` (first), `claude-code`, later `codex`. See [RUNTIMES.md](RUNTIMES.md).
+Implementations: `opencode`, `claude-code`, later `codex`. Both start one CLI process per turn (`runtime/process.rs`) and use the same tool names in history. Closing the stream cancels the turn; it ends once the process has stopped, and only then does the agent take its next message. See [RUNTIMES.md](RUNTIMES.md).
 
 ### Supervisor
 - One queue per agent: agents run in parallel, each agent handles its own messages in order.
@@ -103,7 +95,7 @@ Implementations: `opencode` (first), `claude-code`, later `codex`. See [RUNTIMES
 - A turn runs to its end even if nobody is watching. Watchers subscribe to live updates, which carry the same entries that are saved to history.
 
 ### Store
-- History is a list of entries grouped by turn: user message, agent text, tool calls, then done, error or stopped.
+- History is a list of entries grouped by turn: user message, agent text, tool calls, the main agent's questions and changes, then done, error or stopped.
 - Saves the session id per agent and runtime, so conversations survive restarts.
 - Messages still waiting when the program exits stay in history but are not run again.
 
@@ -117,6 +109,7 @@ A thin layer over `agent-core`; it holds no agent logic.
 | `GET /api/agents/{name}/history`, `POST .../messages` | Read a chat, send a message |
 | `POST /api/agents/{name}/cancel`, `.../restart`, `.../new-session` | Control an agent |
 | `PUT, DELETE /api/agents/{name}/skills/{skill}`, `.../mcp/{server}` | Grant or remove access |
+| `POST /api/questions/{id}` | Answer a question from the main agent |
 | `GET /api/library`, `/api/library/skills/{skill}` | Shared skills and MCP servers |
 | `GET /api/activity`, `/api/runtimes`, `/api/system` | Activity feed and settings |
 | `GET /api/updates` | SSE: entries, status changes and turn endings for all agents |
@@ -125,15 +118,21 @@ A thin layer over `agent-core`; it holds no agent logic.
 - Turns and edits made by `agentctl` run in another process, so they show up on the next reload, not live.
 - `frontend/dist` is embedded in the binary at build time.
 
-## Groups
-
-A user message to a group is appended to the group transcript and queued for the @mentioned members, or for every member if nobody is mentioned. Each recipient gets the recent group context with the message. Replies are posted back to the group transcript and never trigger other agents, even if they contain an @mention.
-
 ## Main agent
 
-A normal agent whose only allowed tool is `agentctl`. It can list, create and edit agents, link skills and MCP servers, and message agents or groups on your behalf. It does not get general shell access.
+The agent named `main` manages the others. It runs like any agent, but its only tools are the hub's own: no shell, files, web, skills or MCP servers.
 
-Deletes and access grants (skills, MCP servers) requested by the main agent need user confirmation. The hub enforces this, not the agent's instructions.
+```
+runtime ── MCP ── agentctl/agent-hub hub-tools ── private socket ── supervisor (manager.rs)
+```
+
+- The generated runtime config allows no tool except the hub's. `hub-tools` only passes lines along; the tools run in the supervisor's process.
+- The socket exists for one turn, in a folder only the current user can open.
+- Tools: list and show agents, list the library and models, create, edit and delete agents, grant and remove access, message an agent, read a chat.
+- These wait for the user: deleting an agent, granting skills or MCP servers, choosing a workspace folder, and replacing instructions. The supervisor does the asking, so neither the model nor its instructions can skip it. Stopping the turn withdraws the question.
+- It can't change, message or delete itself.
+
+Questions, answers and changes are saved in its history. `agentctl chat main` asks in the terminal.
 
 ## `agentctl` (initial commands)
 
@@ -146,8 +145,6 @@ agentctl skill link <agent> <skill>      / unlink
 agentctl mcp allow <agent> <server>      / deny
 agentctl chat <agent> "<message>" [--new]
 agentctl history <agent> [--limit <n>]
-agentctl group create <name> --members a,b     # phase 4
-agentctl group send <name> "<message>"         # phase 4
 ```
 
 ## Security notes
@@ -156,4 +153,5 @@ agentctl group send <name> "<message>"         # phase 4
 - Requests must name `localhost` or a loopback address as the host, and a browser's `Origin` must match it. This stops other websites from driving your agents.
 - Agent replies can't load remote images in the UI; they are shown as links, so a reply can't leak data through an image address.
 - Each agent works inside its own workspace, and its runtime config only contains the skills and MCP servers it was given. This is not a sandbox: file tools are kept inside the workspace, but an agent with a shell can still read and write anything the user running Agent Hub can.
+- The main agent's confirmations cover what it does itself. It can also message agents that have a shell, and those can run `agentctl` or call the API like any program of yours. Give a shell-capable agent only work you would trust it with.
 - Provider credentials stay in each runtime's own credential store; Agent Hub does not store API keys in agent files.

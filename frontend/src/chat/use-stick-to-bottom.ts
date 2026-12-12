@@ -5,6 +5,7 @@ export function useStickToBottom() {
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const following = useRef(true)
+  const lastTop = useRef(0)
 
   const scrollToBottom = useCallback(() => {
     following.current = true
@@ -22,9 +23,14 @@ export function useStickToBottom() {
 
   const onScroll = useCallback(() => {
     const element = scroller.current
-    if (element) {
-      following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
+    if (!element) return
+    const { scrollTop, scrollHeight, clientHeight } = element
+    if (scrollHeight - scrollTop - clientHeight < 80) {
+      following.current = true
+    } else if (scrollTop < lastTop.current) {
+      following.current = false
     }
+    lastTop.current = scrollTop
   }, [])
 
   return { scroller, content, onScroll, scrollToBottom }

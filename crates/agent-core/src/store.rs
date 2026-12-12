@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::{Home, Result, RuntimeKind, fs};
@@ -32,7 +33,7 @@ pub struct Store {
     connection: Mutex<Connection>,
 }
 
-/// One line of an agent's history. A turn is identified by the id of the user message
+/// One line of an agent's history. A turn is identified by the id of the message
 /// that started it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Entry {
@@ -48,9 +49,16 @@ pub struct Entry {
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(tag = "kind", content = "body", rename_all = "lowercase")]
 pub enum Content {
+    /// A turn starts with a message from the user or from the main agent.
     User(String),
+    Main(String),
     Agent(String),
     Tool(ToolCall),
+    /// The main agent waits for the user to allow something.
+    Ask(Ask),
+    Answer(Answer),
+    /// Something the main agent changed.
+    Action(String),
     /// A finished turn ends with exactly one of `Done`, `Error` or `Stopped`.
     Done,
     Error(String),
@@ -67,6 +75,20 @@ pub struct ToolCall {
     #[serde(default)]
     pub diff: Option<String>,
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Ask {
+    pub text: String,
+    /// Longer text to review, such as new instructions.
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Answer {
+    /// Id of the entry with the question.
+    pub ask: i64,
+    pub approved: bool,
 }
 
 impl Store {
@@ -106,15 +128,31 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?)
     }
 
-    pub(crate) fn start_turn(&self, agent: &str, message: &str) -> Result<Entry> {
+    /// All entries of one turn, oldest first.
+    pub fn turn(&self, turn: i64) -> Result<Vec<Entry>> {
+        Ok(self
+            .connection()
+            .prepare_cached(
+                "SELECT id, agent, turn, kind, text, created_at FROM entries
+                 WHERE turn = ?1 ORDER BY id",
+            )?
+            .query_map([turn], read_entry)?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub(crate) fn is_finished(&self, turn: i64) -> Result<bool> {
+        Ok(self.turn(turn)?.iter().any(|entry| {
+            matches!(
+                entry.content,
+                Content::Done | Content::Error(_) | Content::Stopped
+            )
+        }))
+    }
+
+    pub(crate) fn start_turn(&self, agent: &str, message: &Content) -> Result<Entry> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
-        let id = insert(
-            &transaction,
-            agent,
-            None,
-            &Content::User(message.to_owned()),
-        )?;
+        let id = insert(&transaction, agent, None, message)?;
         transaction.execute("UPDATE entries SET turn = id WHERE id = ?1", [id])?;
         let entry = find_entry(&transaction, id)?;
         transaction.commit()?;
@@ -205,8 +243,12 @@ fn insert(
 ) -> rusqlite::Result<i64> {
     let (kind, text) = match content {
         Content::User(text) => ("user", text.clone()),
+        Content::Main(text) => ("main", text.clone()),
         Content::Agent(text) => ("agent", text.clone()),
         Content::Tool(call) => ("tool", serde_json::json!(call).to_string()),
+        Content::Ask(ask) => ("ask", serde_json::json!(ask).to_string()),
+        Content::Answer(answer) => ("answer", serde_json::json!(answer).to_string()),
+        Content::Action(text) => ("action", text.clone()),
         Content::Done => ("done", String::new()),
         Content::Error(text) => ("error", text.clone()),
         Content::Stopped => ("stopped", String::new()),
@@ -229,15 +271,18 @@ fn find_entry(connection: &Connection, id: i64) -> rusqlite::Result<Entry> {
 fn read_entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
     let kind: String = row.get("kind")?;
     let text: String = row.get("text")?;
-    let invalid = |error| rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error);
     let content = match kind.as_str() {
         "user" => Content::User(text),
+        "main" => Content::Main(text),
         "agent" => Content::Agent(text),
-        "tool" => Content::Tool(serde_json::from_str(&text).map_err(|e| invalid(e.into()))?),
+        "tool" => Content::Tool(json(&text)?),
+        "ask" => Content::Ask(json(&text)?),
+        "answer" => Content::Answer(json(&text)?),
+        "action" => Content::Action(text),
         "done" => Content::Done,
         "error" => Content::Error(text),
         "stopped" => Content::Stopped,
-        _ => return Err(invalid(format!("unknown entry kind '{kind}'").into())),
+        _ => return Err(invalid_text(format!("unknown entry kind '{kind}'"))),
     };
     Ok(Entry {
         id: row.get("id")?,
@@ -246,4 +291,12 @@ fn read_entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
         content,
         created_at: row.get("created_at")?,
     })
+}
+
+fn json<T: DeserializeOwned>(text: &str) -> rusqlite::Result<T> {
+    serde_json::from_str(text).map_err(invalid_text)
+}
+
+fn invalid_text(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
 }

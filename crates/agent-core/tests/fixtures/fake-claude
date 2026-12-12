@@ -1,0 +1,34 @@
+#!/bin/sh
+if [ "$1" = auth ]; then
+  echo '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}'
+  exit
+fi
+line() { printf '{"session_id":"ses_1","parent_tool_use_id":null,%s}\n' "$1"; }
+reply() { line "\"type\":\"assistant\",\"message\":{\"model\":\"claude\",\"content\":[$1]}"; }
+result() { line "\"type\":\"user\",\"message\":{\"content\":[$1]},\"tool_use_result\":$2"; }
+
+message=$(cat)
+line '"type":"system","subtype":"init","cwd":"/work"'
+case "$message" in
+  signed-out)
+    line '"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Not logged in"}]}'
+    line '"type":"result","is_error":true,"result":"Not logged in"'
+    exit 1 ;;
+  expired)
+    line '"type":"result","is_error":true,"errors":["No conversation found with session ID: ses_0"]'
+    exit 1 ;;
+  /context) line '"type":"result","is_error":false,"result":"10% used"'; exit ;;
+  hang)
+    sleep 60 & child=$!
+    trap 'sleep 0.3; kill $child; echo stopped > stopped; exit 143' TERM
+    echo $child > pid.tmp; mv pid.tmp pid
+    wait ;;
+esac
+reply '{"type":"thinking","thinking":""},{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"/work/src/a.txt"}}'
+reply '{"type":"tool_use","id":"t2","name":"mcp__lucky__roll_dice","input":{}}'
+printf '{"type":"assistant","parent_tool_use_id":"t9","message":{"content":[{"type":"text","text":"from a subagent"}]}}\n'
+result '{"type":"tool_result","tool_use_id":"t2","is_error":true,"content":"no dice"}' '"Error"'
+result '{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":"updated"}]}' \
+  '{"structuredPatch":[{"oldStart":1,"oldLines":1,"newStart":1,"newLines":1,"lines":["-pear","+mango"]}]}'
+reply "{\"type\":\"text\",\"text\":\"$message|${ANTHROPIC_API_KEY-no key}|$*\"}"
+line '"type":"result","is_error":false,"result":"repeated"'

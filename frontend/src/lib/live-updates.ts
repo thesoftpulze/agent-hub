@@ -47,6 +47,9 @@ function apply(client: QueryClient, update: Update) {
       keys.agent(name),
       (agent) => agent && { ...agent, status }
     )
+  } else if (update.type === "agents_changed") {
+    void client.invalidateQueries({ queryKey: keys.agents })
+    void client.invalidateQueries({ queryKey: keys.activity })
   }
 
   function addEntry(
