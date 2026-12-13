@@ -1,6 +1,7 @@
 import { StrictMode } from "react"
 import {
   MutationCache,
+  QueryCache,
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query"
@@ -10,14 +11,26 @@ import { BrowserRouter } from "react-router"
 import { toast } from "sonner"
 import { App } from "@/app"
 import { Toaster } from "@/components/ui/sonner"
+import { ApiError } from "@/lib/api"
+import { keys } from "@/lib/queries"
 import "@/index.css"
 
-const client = new QueryClient({
+const client: QueryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1 } },
+  queryCache: new QueryCache({ onError: checkSession }),
   mutationCache: new MutationCache({
-    onError: (error) => toast.error(error.message),
+    onError: (error, _variables, _result, mutation) => {
+      checkSession(error)
+      if (!mutation.meta?.showsError) toast.error(error.message)
+    },
   }),
 })
+
+function checkSession(error: Error) {
+  if (error instanceof ApiError && error.status === 401) {
+    void client.invalidateQueries({ queryKey: keys.session })
+  }
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -31,3 +31,38 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo build --workspace --locked
       - run: cargo test --workspace --locked
+
+  docker:
+    runs-on: ubuntu-latest
+    env:
+      COOKIES: /tmp/cookies
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo AGENT_HUB_DOMAIN=localhost > .env
+      - run: docker compose up --build --detach --wait --wait-timeout 120
+      - name: Set a password
+        run: |
+          {
+            for _ in 1 2; do
+              sleep 5
+              printf 'a password for ci\r'
+            done
+            sleep 5
+          } | script --quiet --return --command 'docker compose exec hub agent-hub password' /dev/null
+      - name: Sign in through Caddy
+        run: |
+          request() { curl --insecure --silent --show-error --cookie "$COOKIES" --cookie-jar "$COOKIES" "$@"; }
+          status() { request --output /dev/null --write-out '%{http_code}' "$@"; }
+          touch "$COOKIES"
+          test "$(status https://localhost/)" = 200
+          test "$(status https://localhost/api/agents)" = 401
+          test "$(status --json '{"password":"a password for ci"}' https://localhost/api/session)" = 204
+          test "$(status https://localhost/api/agents)" = 200
+          request https://localhost/api/runtimes | tee /dev/stderr | jq --exit-status 'length == 2 and all(.error == null)'
+      - name: Keep the password and session after a restart
+        run: |
+          docker compose down
+          docker compose up --detach --wait --wait-timeout 120
+          curl --insecure --fail --silent --cookie "$COOKIES" https://localhost/api/agents
+      - if: failure()
+        run: docker compose logs

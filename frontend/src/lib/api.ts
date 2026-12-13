@@ -82,9 +82,20 @@ export type Runtime = {
   error: string | null
 }
 
+export type Session = { required: boolean; signed_in: boolean }
+
 export type System = { version: string; home: string }
 
 export type Access = "skills" | "mcp"
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
 
 async function request<T>(
   method: string,
@@ -105,7 +116,12 @@ async function request<T>(
     const error = (await response.json().catch(() => null)) as {
       message?: string
     } | null
-    throw new Error(error?.message ?? `The request failed (${response.status}).`)
+    throw new ApiError(
+      response.status,
+      response.status === 429
+        ? "Too many attempts. Wait a minute, then try again."
+        : (error?.message ?? `The request failed (${response.status}).`)
+    )
   }
   return (response.status === 204 ? undefined : await response.json()) as T
 }
@@ -113,6 +129,9 @@ async function request<T>(
 const agentPath = (name: string) => `/agents/${encodeURIComponent(name)}`
 
 export const api = {
+  session: () => request<Session>("GET", "/session"),
+  signIn: (password: string) => request<void>("POST", "/session", { password }),
+  signOut: () => request<void>("DELETE", "/session"),
   agents: () => request<Agent[]>("GET", "/agents"),
   agent: (name: string) => request<AgentDetails>("GET", agentPath(name)),
   createAgent: (name: string, input: AgentInput) =>

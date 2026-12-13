@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use agent_core::runtime::{OpenCode, Runtime};
 use agent_core::{Home, Registry, RuntimeKind, Store, Supervisor};
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -12,6 +13,9 @@ const FAKE: &str = concat!(
     "/../agent-core/tests/fixtures/fake-opencode"
 );
 
+const DOMAIN: &str = "hub.example.com";
+const PASSWORD: &str = "correct horse battery";
+
 /// Deletes the data folder together with the application.
 struct DataFolder(#[allow(dead_code, reason = "held for its Drop")] TempDir);
 
@@ -20,6 +24,14 @@ fn fake_runtime(_: RuntimeKind) -> Box<dyn Runtime> {
 }
 
 fn hub() -> Application {
+    hub_at(None)
+}
+
+fn public_hub() -> Application {
+    hub_at(Some(DOMAIN))
+}
+
+fn hub_at(domain: Option<&str>) -> Application {
     let root = tempfile::tempdir().unwrap();
     let skill = root.path().join("shared/skills/deploy");
     std::fs::create_dir_all(&skill).unwrap();
@@ -39,7 +51,7 @@ fn hub() -> Application {
     let home = Home::new(root.path()).unwrap();
     let store = Store::open(&home).unwrap();
     let supervisor = Supervisor::with_runtimes(Registry::new(home), store, fake_runtime);
-    web::configure(supervisor)
+    web::configure(supervisor, domain.map(str::to_owned))
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_services(|app| {
             app.instance(DataFolder(root));
@@ -229,4 +241,105 @@ async fn the_main_agent_cannot_be_given_access(app: Application) {
     app.put("/api/agents/main/mcp/github")
         .await
         .assert_status(422);
+}
+
+async fn set_password(app: &Application, password: &str) {
+    app.command("password")
+        .expects_password("New password", password)
+        .expects_password("Repeat it", password)
+        .await
+        .assert_successful();
+}
+
+async fn sign_in(app: &Application, password: &str) -> TestResponse {
+    app.post("/api/session")
+        .json(json!({ "password": password }))
+        .await
+}
+
+#[laravel::test(app = hub)]
+async fn this_machine_needs_no_sign_in_until_a_password_is_set(app: Application) {
+    let session: Value = app.get("/api/session").await.json();
+    assert_eq!(session, json!({ "required": false, "signed_in": true }));
+    app.get("/api/agents").await.assert_ok();
+
+    set_password(&app, PASSWORD).await;
+    let session: Value = app.get("/api/session").await.json();
+    assert_eq!(session, json!({ "required": true, "signed_in": false }));
+    app.get("/api/agents").await.assert_status(401);
+}
+
+#[laravel::test(app = public_hub)]
+async fn a_public_hub_is_closed_until_you_sign_in(app: Application) {
+    for path in ["/api/agents", "/api/updates", "/api/system", "/api/library"] {
+        app.get(path).await.assert_status(401);
+    }
+    app.post("/api/agents").json(sam()).await.assert_status(401);
+    app.get("/").await.assert_ok();
+    sign_in(&app, PASSWORD).await.assert_status(409);
+
+    set_password(&app, PASSWORD).await;
+    sign_in(&app, "wrong").await.assert_status(422);
+    let signed_in = sign_in(&app, PASSWORD).await;
+    signed_in.assert_status(204);
+    let cookie = signed_in.header("set-cookie").unwrap();
+    for attribute in ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"] {
+        assert!(cookie.contains(attribute), "{attribute}: {cookie}");
+    }
+    app.get("/api/agents")
+        .with_cookies_from(&signed_in)
+        .await
+        .assert_ok();
+}
+
+#[laravel::test(app = public_hub)]
+async fn sessions_end_by_signing_out_or_changing_the_password(app: Application) {
+    set_password(&app, PASSWORD).await;
+    let phone = sign_in(&app, PASSWORD).await;
+    let laptop = sign_in(&app, PASSWORD).await;
+
+    app.delete("/api/session")
+        .with_cookies_from(&phone)
+        .await
+        .assert_status(204);
+    let agents = async |session| app.get("/api/agents").with_cookies_from(session).await;
+    agents(&phone).await.assert_status(401);
+    agents(&laptop).await.assert_ok();
+
+    set_password(&app, "another long password").await;
+    agents(&laptop).await.assert_status(401);
+}
+
+#[laravel::test(app = public_hub)]
+async fn passwords_cannot_be_guessed_quickly(app: Application) {
+    set_password(&app, PASSWORD).await;
+    let from = async |client: &str, password: &str| {
+        app.post("/api/session")
+            .with_ip([172, 18, 0, 2])
+            .header("x-forwarded-for", client)
+            .json(json!({ "password": password }))
+            .await
+    };
+    for _ in 0..5 {
+        from("2001:db8::1", "wrong").await.assert_status(422);
+    }
+    from("2001:db8::2", PASSWORD).await.assert_status(429);
+    from("203.0.113.5", PASSWORD).await.assert_status(204);
+}
+
+#[laravel::test(app = public_hub)]
+async fn a_public_hub_only_answers_to_its_domain(app: Application) {
+    let origin = format!("https://{DOMAIN}");
+    let request = |host, origin: &str| {
+        app.get("/api/session")
+            .header("host", host)
+            .header("origin", origin)
+    };
+    request(DOMAIN, &origin).await.assert_ok();
+    request(DOMAIN, "https://evil.example")
+        .await
+        .assert_status(403);
+    request("evil.example", "https://evil.example")
+        .await
+        .assert_status(403);
 }

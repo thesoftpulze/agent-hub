@@ -49,7 +49,8 @@ Slack-style, three columns: sidebar, chat in the middle, a details panel on the 
    - Access matrix: agents × skills/MCP grid, tick to grant
 5. **Main agent:** normal chat; actions appear as result cards ("✓ Created agent qa"); destructive actions and access grants show Confirm / Cancel first.
 6. **Activity:** one feed across all agents (turns, tool calls, errors, main agent actions), filterable by agent.
-7. **Settings:** detected runtimes and login status, data folder, auth, theme.
+7. **Settings:** detected runtimes and login status, data folder, sign-in, theme.
+8. **Sign in:** one password field; only shown when a password is required.
 
 Extras: ⌘K command palette, dark mode by default.
 

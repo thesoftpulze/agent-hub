@@ -2,13 +2,25 @@ mod agents;
 mod error;
 mod library;
 mod questions;
+mod session;
 mod system;
 mod updates;
 
 use laravel::prelude::*;
 use serde::de::DeserializeOwned;
 
+use crate::guard;
+
 pub fn routes(route: &mut Router) {
+    route.get("/session", session::show);
+    route
+        .post("/session", session::store)
+        .middleware(guard::slow_guessing);
+    route.delete("/session", session::destroy);
+    route.middleware(guard::signed_in).group(private);
+}
+
+fn private(route: &mut Router) {
     route.get("/agents", agents::index);
     route.post("/agents", agents::store);
     route.get("/agents/{name}", agents::show);

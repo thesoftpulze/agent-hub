@@ -19,7 +19,12 @@ export function useLiveUpdates() {
       setConnected(true)
       refresh()
     })
-    source.addEventListener("error", () => setConnected(false))
+    source.addEventListener("error", () => {
+      setConnected(false)
+      if (source.readyState === EventSource.CLOSED) {
+        void client.invalidateQueries({ queryKey: keys.session })
+      }
+    })
     source.addEventListener("resync", refresh)
     source.addEventListener("update", (event: MessageEvent<string>) => {
       if (event.data !== "</stream>") {

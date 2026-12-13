@@ -31,3 +31,6 @@
 | 27 | 2026-12-13 | `claude-code` runs the official `claude` CLI and shares its login, with the user's own settings left out | Subscriptions may only be used through Anthropic's own tools; a separate config folder would need a login per agent |
 | 28 | 2026-12-13 | Subscription and API key are separate providers for `claude-code` | `claude` silently prefers an API key, which would cost money without the user choosing it |
 | 29 | 2026-12-13 | The main agent can create agents on any runtime | Each agent should get the runtime and model that fit its work |
+| 30 | 2026-12-13 | Sign-in is one password with a session cookie, set from the terminal | There is one user; it works on any phone or laptop without another service, and setting it in the browser would let a stranger get there first. Replaces #21 |
+| 31 | 2026-12-13 | Docker Compose with Caddy instead of a systemd unit | Automatic HTTPS, and agents with a shell stay inside a container instead of on the VPS itself |
+| 32 | 2026-12-13 | The image has fixed `claude` and `opencode` versions | Agent Hub reads their output, so an automatic update could break it |

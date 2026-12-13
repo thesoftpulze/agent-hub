@@ -24,7 +24,9 @@ cargo build
 target/debug/agent-hub
 ```
 
-Open <http://localhost:8000>. Set `SERVER_PORT` to use another port. There is no sign-in yet, so the hub only accepts connections from the same machine.
+Open <http://localhost:8000>. Set `SERVER_PORT` to use another port. The hub only accepts connections from the same machine; run `target/debug/agent-hub password` if it should also ask for a password.
+
+To run it on a server, see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 The same agents work from the terminal:
 
@@ -58,5 +60,6 @@ cargo test --workspace --locked
 | [docs/PLAN.md](docs/PLAN.md) | Goals, scope and build phases |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, repository and data layout, core components |
 | [docs/RUNTIMES.md](docs/RUNTIMES.md) | Runtimes, providers and the subscription constraints |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Running it on a VPS with Docker |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
 | [docs/UI.md](docs/UI.md) | Agreed UI: layout, screens and behaviour |

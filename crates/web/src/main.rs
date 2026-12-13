@@ -14,7 +14,7 @@ fn main() -> ExitCode {
         };
     }
     match open() {
-        Ok(supervisor) => web::configure(supervisor).run(),
+        Ok(supervisor) => web::configure(supervisor, domain()).run(),
         Err(error) => {
             eprintln!("error: {error}");
             ExitCode::FAILURE
@@ -26,4 +26,10 @@ fn open() -> Result<Supervisor> {
     let home = Home::locate(std::env::var_os("AGENT_HUB_HOME").map(PathBuf::from))?;
     let store = Store::open(&home)?;
     Ok(Supervisor::new(Registry::new(home), store))
+}
+
+fn domain() -> Option<String> {
+    std::env::var("AGENT_HUB_DOMAIN")
+        .ok()
+        .filter(|domain| !domain.is_empty())
 }

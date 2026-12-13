@@ -7,10 +7,31 @@ import {
 import { api, type Access, type AgentInput } from "@/lib/api"
 
 export const keys = {
+  session: ["session"],
   agents: ["agents"],
   agent: (name: string) => ["agents", name],
   history: (name: string) => ["history", name],
   activity: ["activity"],
+}
+
+export const useSession = () =>
+  useQuery({ queryKey: keys.session, queryFn: api.session })
+
+export function useSignIn() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: api.signIn,
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.session }),
+    meta: { showsError: true },
+  })
+}
+
+export function useSignOut() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: api.signOut,
+    onSuccess: () => client.resetQueries(),
+  })
 }
 
 export const useAgents = () =>

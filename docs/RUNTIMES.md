@@ -41,7 +41,7 @@ Agent Hub asks the CLI to stop and waits for it, up to 5 seconds. The CLI then a
 ## Credentials
 
 - Each runtime keeps its own login (`opencode auth login`, `claude auth login`).
-- Subscription logins need a one-time browser sign-in on the machine. On a VPS, use the CLI's login flow over SSH or copy credentials once.
+- Subscription logins need a one-time browser sign-in on the machine. On a VPS, run the same commands inside the container (see [DEPLOY.md](DEPLOY.md)).
 - Agent Hub never writes API keys into `agent.yaml`.
 
 ## Notes

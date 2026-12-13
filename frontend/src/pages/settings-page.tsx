@@ -1,11 +1,14 @@
 import { useTheme } from "next-themes"
+import { Button } from "@/components/ui/button"
 import { Chip, Notice, PageBody, PageHeader, Section } from "@/layout/page"
 import { panelClass } from "@/layout/shell"
-import { useRuntimes, useSystem } from "@/lib/queries"
+import { useRuntimes, useSession, useSignOut, useSystem } from "@/lib/queries"
 
 export function SettingsPage() {
   const system = useSystem()
   const runtimes = useRuntimes()
+  const session = useSession()
+  const signOut = useSignOut()
   const { theme, setTheme } = useTheme()
   return (
     <main className={panelClass}>
@@ -40,8 +43,20 @@ export function SettingsPage() {
         </Section>
         <Section title="Sign-in">
           <Notice>
-            There is no sign-in yet, so Agent Hub only accepts connections from this machine.
+            {session.data?.required
+              ? "To change the password, run agent-hub password on the server. That signs out every browser."
+              : "No password is set, so Agent Hub only accepts connections from this machine. Run agent-hub password to set one."}
           </Notice>
+          {session.data?.required && (
+            <Button
+              variant="secondary"
+              className="self-start"
+              disabled={signOut.isPending}
+              onClick={() => signOut.mutate()}
+            >
+              Sign out
+            </Button>
+          )}
         </Section>
         <Section title="Theme">
           <div className="flex gap-2">

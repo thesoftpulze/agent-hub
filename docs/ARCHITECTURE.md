@@ -9,7 +9,7 @@
 | Frontend | React, Vite, shadcn/ui |
 | Live updates | Server-Sent Events (SSE) |
 | Storage | Files for definitions, SQLite for messages and sessions |
-| Deploy | One binary (frontend embedded) + a systemd unit |
+| Deploy | Docker Compose: the hub with the agent CLIs, and Caddy for HTTPS (see [DEPLOY.md](DEPLOY.md)) |
 | Platform | Linux first |
 
 ## Repository layout
@@ -40,6 +40,7 @@ agents/
     AGENTS.md              # role instructions
     workspace/             # where the agent works, unless agent.yaml names another folder
     opencode/ or claude/   # generated: config and skill links for the runtime
+sign-in/                   # password hash and browser sessions
 hub.db                     # SQLite: history (messages and tool calls) and sessions
 ```
 
@@ -105,6 +106,7 @@ A thin layer over `agent-core`; it holds no agent logic.
 
 | Route | Purpose |
 |---|---|
+| `GET, POST, DELETE /api/session` | Sign-in status, sign in, sign out; the only routes open without a session |
 | `GET, POST /api/agents`, `GET, PUT, DELETE /api/agents/{name}` | Manage agents |
 | `GET /api/agents/{name}/history`, `POST .../messages` | Read a chat, send a message |
 | `POST /api/agents/{name}/cancel`, `.../restart`, `.../new-session` | Control an agent |
@@ -149,9 +151,13 @@ agentctl history <agent> [--limit <n>]
 
 ## Security notes
 
-- There is no auth yet, so the hub refuses to start on anything but a loopback address. Phase 5 adds auth.
-- Requests must name `localhost` or a loopback address as the host, and a browser's `Origin` must match it. This stops other websites from driving your agents.
+- **Sign-in** is one password, set with `agent-hub password`. Only its bcrypt hash is stored. A session lasts 30 days in an `HttpOnly`, `SameSite=Strict` cookie; only a hash of it is stored. Changing the password ends every session, including open live updates at the next update.
+- Each address gets 5 sign-in attempts per minute.
+- On this machine the password is optional. With `AGENT_HUB_DOMAIN` set it is required, and the API stays closed until there is one. The hub refuses to listen on a public address without a domain.
+- The hub itself has no TLS, so a public one must sit behind a proxy with HTTPS. It believes `X-Forwarded-For` only from this machine and private networks.
+- Requests must name `localhost`, a loopback address or `AGENT_HUB_DOMAIN` as the host, and a browser's `Origin` must match it. This stops other websites from driving your agents.
 - Agent replies can't load remote images in the UI; they are shown as links, so a reply can't leak data through an image address.
 - Each agent works inside its own workspace, and its runtime config only contains the skills and MCP servers it was given. This is not a sandbox: file tools are kept inside the workspace, but an agent with a shell can still read and write anything the user running Agent Hub can.
 - The main agent's confirmations cover what it does itself. It can also message agents that have a shell, and those can run `agentctl` or call the API like any program of yours. Give a shell-capable agent only work you would trust it with.
+- In Docker the hub runs as a normal user without extra privileges, so agents can reach the container's files and the network, but not the rest of the VPS. They can still read everything in the container, including runtime logins, `.env` values and the sign-in files.
 - Provider credentials stay in each runtime's own credential store; Agent Hub does not store API keys in agent files.
