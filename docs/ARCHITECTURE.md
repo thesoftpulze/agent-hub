@@ -9,7 +9,7 @@
 | Frontend | React, Vite, shadcn/ui |
 | Live updates | Server-Sent Events (SSE) |
 | Storage | Files for definitions, SQLite for messages and sessions |
-| Deploy | Docker image on GHCR, behind your own HTTPS proxy (see [DEPLOY.md](DEPLOY.md)) |
+| Deploy | Docker image on GHCR, behind your own HTTPS proxy (see [the server guide](../site/guide/server.md)) |
 | Platform | Linux first |
 
 ## Repository layout
@@ -21,7 +21,8 @@ agent-hub/
     agentctl/       # CLI on top of agent-core (used by you and by the main agent)
     web/            # Laravel Rust: REST API, SSE updates, serves the UI (binary: agent-hub)
   frontend/         # React + Vite + shadcn/ui
-  docs/
+  site/             # landing page and user docs (VitePress, GitHub Pages)
+  docs/             # notes for developing Agent Hub
 ```
 
 Rule: `agent-core` never depends on `web`. If the web framework changes, only `web/` changes.

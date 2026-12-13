@@ -1,0 +1,38 @@
+:root {
+  --vp-font-family-base: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --vp-font-family-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --vp-c-brand-1: #4a62b3;
+  --vp-c-brand-2: #5a72c2;
+  --vp-c-brand-3: #4a62b3;
+  --vp-c-brand-soft: #4a62b31f;
+  --ground: #eff0f3;
+  --panel: #fbfbfc;
+  --raised: #e9ebf1;
+  --ink: #30343d;
+  --quiet: #5d6472;
+  --line: #d9dce4;
+  --accent: #4a62b3;
+  --on-accent: #ffffff;
+  --tint: 38%;
+  --letter: 32%;
+}
+
+.dark {
+  --vp-c-brand-1: #a3b5ee;
+  --vp-c-brand-2: #8da2e4;
+  --vp-c-brand-3: #5a72c2;
+  --vp-c-brand-soft: #a3b5ee29;
+  --vp-c-bg: #1b1c20;
+  --vp-c-bg-alt: #17181b;
+  --vp-c-bg-elv: #222429;
+  --ground: #1b1c20;
+  --panel: #222429;
+  --raised: #2c2f35;
+  --ink: #d8dbe1;
+  --quiet: #a0a6b2;
+  --line: #34373f;
+  --accent: #a3b5ee;
+  --on-accent: #1a2036;
+  --tint: 24%;
+  --letter: 62%;
+}

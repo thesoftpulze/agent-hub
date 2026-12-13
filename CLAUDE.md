@@ -8,7 +8,8 @@ Personal, self-hosted, browser-first hub for running named AI agents in parallel
 - docs/ARCHITECTURE.md: stack, layout, core components
 - docs/RUNTIMES.md: runtimes, providers, Claude subscription rule
 - docs/DECISIONS.md: decision log (add a row for every new decision)
-- docs/DEPLOY.md: running it with Docker, publishing a release
+- docs/RELEASING.md: publishing the image, release and website
+- site/: landing page and user docs; update them when behaviour changes
 - docs/UI.md: agreed UI (layout, screens, look, mockups link)
 
 ## Current focus

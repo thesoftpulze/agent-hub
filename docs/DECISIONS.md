@@ -38,3 +38,4 @@
 | 34 | 2026-12-13 | Claude Code is installed after the first start, not shipped in the image | It is "all rights reserved", so we can't redistribute it; opencode is MIT |
 | 35 | 2026-12-13 | Releases start from a button in GitHub Actions and take their version from `Cargo.toml` | The release only appears once the tested image is on GHCR |
 | 36 | 2026-12-13 | The repository is public under the MIT licence | Anyone can use and change it, and the GHCR image can be pulled by everyone |
+| 37 | 2026-12-13 | Landing page and user docs are a VitePress site on GitHub Pages, deployed after each release | Docs stay plain Markdown next to the code and describe the version people can pull; `docs/` is only for development |

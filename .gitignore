@@ -4,3 +4,6 @@
 *.db
 .env
 .DS_Store
+/site/node_modules
+/site/.vitepress/cache
+/site/.vitepress/dist

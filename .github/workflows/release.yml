@@ -66,3 +66,11 @@ jobs:
       - run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --generate-notes --notes "\`docker pull $IMAGE:$VERSION\`"
+
+  site:
+    needs: publish
+    permissions:
+      contents: read
+      id-token: write
+      pages: write
+    uses: ./.github/workflows/site.yml
