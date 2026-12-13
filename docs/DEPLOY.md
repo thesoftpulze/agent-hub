@@ -4,7 +4,13 @@ The image `ghcr.io/thesoftpulze/agent-hub` contains Agent Hub, `opencode`, git, 
 
 ## Start it
 
-Copy [`compose.yaml`](../compose.yaml) to the server. Next to it, create `.env` with the domain your proxy serves Agent Hub on, without `https://`:
+In a new folder on the server, download [`compose.yaml`](../compose.yaml):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/thesoftpulze/agent-hub/main/compose.yaml
+```
+
+Next to it, create `.env` with the domain your proxy serves Agent Hub on, without `https://`:
 
 ```ini
 AGENT_HUB_DOMAIN=hub.example.com

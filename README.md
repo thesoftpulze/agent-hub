@@ -63,3 +63,7 @@ cargo test --workspace --locked
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Running it with Docker, publishing a release |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
 | [docs/UI.md](docs/UI.md) | Agreed UI: layout, screens and behaviour |
+
+## Licence
+
+[MIT](LICENSE)

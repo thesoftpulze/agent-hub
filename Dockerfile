@@ -17,6 +17,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && install -D -t /out target/release/agent-hub target/release/agentctl
 
 FROM node:26-trixie-slim
+LABEL org.opencontainers.image.licenses=MIT
 ARG OPENCODE_VERSION=2.5.1
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
