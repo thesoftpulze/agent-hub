@@ -1,0 +1,76 @@
+name: Image
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Publish the tested images as <version>-<arch>
+        type: string
+        default: ""
+
+env:
+  IMAGE: ghcr.io/thesoftpulze/agent-hub
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      COOKIES: /tmp/cookies
+      URL: http://localhost:8000
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          docker build --tag "$IMAGE:latest" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${VERSION:-dev}" \
+            .
+      - run: docker compose up --detach --wait --wait-timeout 120
+      - name: Set a password
+        run: |
+          {
+            for _ in 1 2; do
+              sleep 5
+              printf 'a password for ci\r'
+            done
+            sleep 5
+          } | script --quiet --return --command 'docker compose exec hub agent-hub password' /dev/null
+      - name: Sign in
+        run: |
+          request() { curl --silent --show-error --cookie "$COOKIES" --cookie-jar "$COOKIES" "$@"; }
+          status() { request --output /dev/null --write-out '%{http_code}' "$@"; }
+          touch "$COOKIES"
+          test "$(status "$URL/")" = 200
+          test "$(status "$URL/api/agents")" = 401
+          test "$(status --json '{"password":"a password for ci"}' "$URL/api/session")" = 204
+          test "$(status "$URL/api/agents")" = 200
+      - name: Find both runtimes
+        run: |
+          docker compose exec -T hub install-claude-code
+          curl --fail --silent --cookie "$COOKIES" "$URL/api/runtimes" \
+            | tee /dev/stderr \
+            | jq --exit-status 'length == 2 and all(.error == null)'
+      - name: Keep data after an update
+        run: |
+          docker compose down
+          docker compose up --detach --wait --wait-timeout 120
+          curl --fail --silent --cookie "$COOKIES" "$URL/api/agents"
+          docker compose exec -T hub claude --version
+      - if: failure()
+        run: docker compose logs
+      - name: Publish
+        if: inputs.version != ''
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          docker tag "$IMAGE:latest" "$IMAGE:$VERSION-${{ matrix.arch }}"
+          docker push "$IMAGE:$VERSION-${{ matrix.arch }}"

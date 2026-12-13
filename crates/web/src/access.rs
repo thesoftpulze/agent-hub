@@ -41,6 +41,13 @@ impl Access {
         self.domain.as_deref()
     }
 
+    /// Browsers reach a container on this machine as plain `http://localhost`.
+    fn has_https(&self) -> bool {
+        self.domain
+            .as_deref()
+            .is_some_and(|domain| domain != "localhost")
+    }
+
     /// On this machine alone a password is optional; with a domain it never is.
     pub fn is_required(&self) -> io::Result<bool> {
         Ok(self.domain.is_some() || self.password_hash()?.is_some())
@@ -84,7 +91,7 @@ impl Access {
             Cookie::new(COOKIE, token)
                 .max_age(SESSION_DAYS.days())
                 .path("/")
-                .secure(self.domain.is_some())
+                .secure(self.has_https())
                 .http_only(true)
                 .same_site(SameSite::Strict),
         ))

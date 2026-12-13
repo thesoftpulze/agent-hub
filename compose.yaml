@@ -2,32 +2,19 @@ name: agent-hub
 
 services:
   hub:
-    build: .
+    image: ghcr.io/thesoftpulze/agent-hub:latest
     init: true
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "127.0.0.1:8000:8000"
     volumes:
       - home:/home/node
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 20s
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on:
-      hub:
-        condition: service_healthy
-    environment:
-      AGENT_HUB_DOMAIN: ${AGENT_HUB_DOMAIN:?set it in .env}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy:/data
-
 volumes:
   home:
-  caddy:

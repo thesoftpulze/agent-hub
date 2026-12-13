@@ -32,5 +32,8 @@
 | 28 | 2026-12-13 | Subscription and API key are separate providers for `claude-code` | `claude` silently prefers an API key, which would cost money without the user choosing it |
 | 29 | 2026-12-13 | The main agent can create agents on any runtime | Each agent should get the runtime and model that fit its work |
 | 30 | 2026-12-13 | Sign-in is one password with a session cookie, set from the terminal | There is one user; it works on any phone or laptop without another service, and setting it in the browser would let a stranger get there first. Replaces #21 |
-| 31 | 2026-12-13 | Docker Compose with Caddy instead of a systemd unit | Automatic HTTPS, and agents with a shell stay inside a container instead of on the VPS itself |
-| 32 | 2026-12-13 | The image has fixed `claude` and `opencode` versions | Agent Hub reads their output, so an automatic update could break it |
+| 31 | 2026-12-13 | Docker instead of a systemd unit | Agents with a shell stay inside a container instead of on the VPS itself |
+| 32 | 2026-12-13 | `claude` and `opencode` versions in Docker are fixed | Agent Hub reads their output, so an automatic update could break it |
+| 33 | 2026-12-13 | The image is published on GHCR without a reverse proxy | Everyone can use the proxy and setup they already have |
+| 34 | 2026-12-13 | Claude Code is installed after the first start, not shipped in the image | It is "all rights reserved", so we can't redistribute it; opencode is MIT |
+| 35 | 2026-12-13 | Releases start from a button in GitHub Actions and take their version from `Cargo.toml` | The release only appears once the tested image is on GHCR |

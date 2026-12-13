@@ -31,6 +31,10 @@ fn public_hub() -> Application {
     hub_at(Some(DOMAIN))
 }
 
+fn container_on_this_machine() -> Application {
+    hub_at(Some("localhost"))
+}
+
 fn hub_at(domain: Option<&str>) -> Application {
     let root = tempfile::tempdir().unwrap();
     let skill = root.path().join("shared/skills/deploy");
@@ -342,4 +346,12 @@ async fn a_public_hub_only_answers_to_its_domain(app: Application) {
     request("evil.example", "https://evil.example")
         .await
         .assert_status(403);
+}
+
+#[laravel::test(app = container_on_this_machine)]
+async fn plain_http_works_on_this_machine_but_still_needs_the_password(app: Application) {
+    app.get("/api/agents").await.assert_status(401);
+    set_password(&app, PASSWORD).await;
+    let signed_in = sign_in(&app, PASSWORD).await;
+    assert!(!signed_in.header("set-cookie").unwrap().contains("Secure"));
 }

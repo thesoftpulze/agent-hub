@@ -17,24 +17,26 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && install -D -t /out target/release/agent-hub target/release/agentctl
 
 FROM node:26-trixie-slim
-ARG CLAUDE_CODE_VERSION=2.1.330
 ARG OPENCODE_VERSION=2.5.1
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
         ca-certificates curl git jq openssh-client procps python3 ripgrep \
     && rm -rf /var/lib/apt/lists/*
-RUN npm install --global --allow-scripts=@anthropic-ai/claude-code,@opencode/cli \
-        "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" \
-        "@opencode/cli@$OPENCODE_VERSION" \
-    && claude --version \
+RUN npm install --global --allow-scripts=@opencode/cli "@opencode/cli@$OPENCODE_VERSION" \
     && opencode --version
+COPY docker/install-claude-code /usr/local/bin/
 COPY --from=build /out/ /usr/local/bin/
-ENV SERVER_HOST=0.0.0.0 \
+ENV AGENT_HUB_DOMAIN=localhost \
+    SERVER_HOST=0.0.0.0 \
     SERVER_SHUTDOWN_TIMEOUT=5 \
+    CLAUDE_CODE_VERSION=2.1.330 \
     DISABLE_AUTOUPDATER=1 \
-    OPENCODE_DISABLE_AUTOUPDATE=1
+    OPENCODE_DISABLE_AUTOUPDATE=1 \
+    NPM_CONFIG_PREFIX=/home/node/.local \
+    PATH=$PATH:/home/node/.local/bin
 USER node
 WORKDIR /home/node
+VOLUME /home/node
 EXPOSE 8000
 HEALTHCHECK --start-period=30s --start-interval=1s \
     CMD curl --fail --silent --output /dev/null http://localhost:8000/up

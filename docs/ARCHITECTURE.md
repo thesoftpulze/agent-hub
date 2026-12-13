@@ -9,7 +9,7 @@
 | Frontend | React, Vite, shadcn/ui |
 | Live updates | Server-Sent Events (SSE) |
 | Storage | Files for definitions, SQLite for messages and sessions |
-| Deploy | Docker Compose: the hub with the agent CLIs, and Caddy for HTTPS (see [DEPLOY.md](DEPLOY.md)) |
+| Deploy | Docker image on GHCR, behind your own HTTPS proxy (see [DEPLOY.md](DEPLOY.md)) |
 | Platform | Linux first |
 
 ## Repository layout

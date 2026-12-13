@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+npm install --global --allow-scripts=@anthropic-ai/claude-code \
+    "@anthropic-ai/claude-code@${1:-$CLAUDE_CODE_VERSION}"
+claude --version

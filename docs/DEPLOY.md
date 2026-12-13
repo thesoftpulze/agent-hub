@@ -1,25 +1,19 @@
-# Run it on a VPS
+# Run it with Docker
 
-Docker Compose runs two containers: `hub` (Agent Hub with `opencode`, `claude`, git, Node.js and Python) and `caddy`, which gets an HTTPS certificate and is the only one reachable from the internet.
+The image `ghcr.io/thesoftpulze/agent-hub` contains Agent Hub, `opencode`, git, Node.js and Python, for Intel/AMD and ARM servers. It doesn't include a web server: you bring your own reverse proxy for HTTPS, such as Caddy, nginx or Traefik.
 
-## You need
+## Start it
 
-- A Linux VPS with Docker and its Compose plugin. Building compiles the Rust code; on a server with less than about 4 GB of memory, add swap first.
-- A domain or subdomain whose DNS record points at the VPS.
-- Ports 80 and 443 open and not used by another web server.
+Copy [`compose.yaml`](../compose.yaml) to the server. Next to it, create `.env` with the domain your proxy serves Agent Hub on, without `https://`:
 
-## First start
-
-Clone the repository on the VPS, then in its folder:
-
-```bash
-cp .env.example .env
+```ini
+AGENT_HUB_DOMAIN=hub.example.com
 ```
 
-Set `AGENT_HUB_DOMAIN` in `.env` to your domain, without `https://`. Then:
+Without `AGENT_HUB_DOMAIN` it only answers on `http://localhost:8000`, which is enough to try it on your own computer.
 
 ```bash
-docker compose up --build --detach
+docker compose up --detach
 ```
 
 ```bash
@@ -28,17 +22,53 @@ docker compose exec hub agent-hub password
 
 Nobody can sign in until that password is set. Use a long one from a password manager: whoever has it can run commands through your agents.
 
-Sign in to the runtimes you want to use:
+## Put it behind HTTPS
+
+Compose publishes port 8000 on the server's loopback address only. Keep it that way: Docker's published ports bypass firewalls such as `ufw`, and the hub itself has no HTTPS.
+
+The proxy must pass on the `Host` header, set `X-Forwarded-For` to the visitor's address, and not buffer responses.
+
+Caddy does all of that by itself:
+
+```
+hub.example.com {
+	reverse_proxy 127.0.0.1:8000
+}
+```
+
+nginx, inside a `server` block that already has a certificate:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+If the proxy runs in Docker too, put both on one network and use `hub:8000` instead.
+
+## Sign in to the runtimes
 
 ```bash
 docker compose exec hub opencode auth login
+```
+
+Claude Code's licence doesn't let us ship it in the image, so install it once if you want Claude agents. It is kept in the data volume:
+
+```bash
+docker compose exec hub install-claude-code
 ```
 
 ```bash
 docker compose exec hub claude auth login
 ```
 
-Open your domain and sign in. **Settings** shows whether both runtimes are ready.
+**Settings** in the hub shows whether the runtimes are ready.
 
 ## Projects
 
@@ -55,14 +85,14 @@ Skills and MCP servers go in `/home/node/.agent-hub/shared/`. Copy them in with 
 ## Update
 
 ```bash
-git pull
+docker compose pull
 ```
 
 ```bash
-docker compose up --build --detach
+docker compose up --detach
 ```
 
-The versions of `claude` and `opencode` are set at the top of the last stage in the `Dockerfile`. Updating stops turns that are running.
+This stops turns that are running. To stay on one version, replace `latest` in `compose.yaml` with it, such as `0.1.0`. After an update, run `install-claude-code` again to get the Claude Code version that release was tested with.
 
 ## Back up
 
@@ -84,6 +114,16 @@ docker compose start hub
 
 ## If something is wrong
 
-- `docker compose logs hub` and `docker compose logs caddy` show why a container doesn't start. Caddy can't get a certificate until DNS points at the server and port 80 is open.
+- `docker compose logs hub` shows why it doesn't start.
+- Every page says 403: the address you opened isn't `AGENT_HUB_DOMAIN`, or the proxy doesn't pass on `Host`.
 - Forgot the password: run `docker compose exec hub agent-hub password` again. This signs out every browser.
 - "Too many attempts": wait a minute. Each address gets 5 tries per minute.
+
+## Publish a release
+
+1. Raise `version` in `Cargo.toml` (and run `cargo check` to update `Cargo.lock`), then push to `main` and wait for CI.
+2. On GitHub, open **Actions → Release → Run workflow**.
+
+It builds and tests the image for both processor types, pushes it to GHCR as `<version>` and `latest`, then creates the GitHub release `v<version>`. It refuses a version that is already released or a commit CI hasn't passed.
+
+To build the image yourself, run `docker build --tag ghcr.io/thesoftpulze/agent-hub:latest .` in the repository.

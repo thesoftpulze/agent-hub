@@ -39,8 +39,8 @@ A personal, self-hosted, browser-first hub on Linux for creating named agents. E
 | 2. Supervisor | Parallel agents, saved sessions, SQLite history | Two agents answer at the same time and keep context after a restart |
 | 3. Web + UI | Laravel Rust API with SSE, React + shadcn UI | Everything from phase 1 works in the browser |
 | 4. Main agent | Manager agent with its own tools, confirmations | Asking the main agent to "create a QA agent with pdf-tools" works |
-| 5. More runtimes + VPS | `claude-code` runtime, sign-in, Docker setup, VPS deploy | Runs on a VPS behind auth; Claude Pro agents work |
+| 5. More runtimes + VPS | `claude-code` runtime, sign-in, Docker image, VPS deploy | Runs on a VPS behind auth; Claude Pro agents work |
 
 ## Next step
 
-Phases 0 to 4 are done. In phase 5 the `claude-code` runtime, sign-in and the Docker setup are done; the first deploy to the VPS is next (see [DEPLOY.md](DEPLOY.md)).
+Phases 0 to 4 are done. In phase 5 the `claude-code` runtime, sign-in and the Docker image are done; the first release and the VPS are next (see [DEPLOY.md](DEPLOY.md)).
