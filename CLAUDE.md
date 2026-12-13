@@ -14,7 +14,7 @@ Personal, self-hosted, browser-first hub for running named AI agents in parallel
 
 ## Current focus
 
-Phase 5 in docs/PLAN.md: `claude-code`, sign-in and the Docker image are done; release 0.1.0 is out; the VPS is next.
+Phase 5 in docs/PLAN.md: `claude-code`, sign-in and the Docker image are done; release 0.1.1 is out; the VPS is next.
 
 ## Working rules
 

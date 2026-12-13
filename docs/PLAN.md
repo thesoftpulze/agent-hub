@@ -43,4 +43,4 @@ A personal, self-hosted, browser-first hub on Linux for creating named agents. E
 
 ## Next step
 
-Phases 0 to 4 are done. In phase 5 the `claude-code` runtime, sign-in and the Docker image are done; release 0.1.0 is out; the VPS is next (see [RELEASING.md](RELEASING.md)).
+Phases 0 to 4 are done. In phase 5 the `claude-code` runtime, sign-in and the Docker image are done; release 0.1.1 is out; the VPS is next (see [RELEASING.md](RELEASING.md)).
