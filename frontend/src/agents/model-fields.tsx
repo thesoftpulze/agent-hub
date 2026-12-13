@@ -1,5 +1,13 @@
 import { Field } from "@/agents/agent-form"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Combobox } from "@/components/ui/combobox"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Notice } from "@/layout/page"
 import type { AgentInput } from "@/lib/api"
 import { useRuntimes } from "@/lib/queries"
@@ -43,6 +51,7 @@ export function ModelFields({
         />
         <Choice
           label="Model"
+          searchable
           value={values.model}
           options={models
             .filter(({ provider }) => provider === values.provider)
@@ -63,27 +72,44 @@ function Choice({
   label,
   value,
   options,
+  searchable,
   onChange,
 }: {
   label: string
   value: string
   options: Option[]
+  searchable?: boolean
   onChange: (value: string) => void
 }) {
   const known = !value || options.some(({ id }) => id === value)
+  const shown = known ? options : [{ id: value, name: value }, ...options]
   return (
     <Field label={label}>
-      <NativeSelect required value={value} onChange={(event) => onChange(event.target.value)}>
-        <NativeSelectOption value="" disabled>
-          Choose one
-        </NativeSelectOption>
-        {!known && <NativeSelectOption value={value}>{value}</NativeSelectOption>}
-        {options.map(({ id, name }) => (
-          <NativeSelectOption key={id} value={id}>
-            {name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      {searchable ? (
+        <Combobox
+          required
+          value={value}
+          options={shown}
+          onChange={onChange}
+          placeholder="Choose one"
+          searchPlaceholder={`Search ${label.toLowerCase()}s`}
+        />
+      ) : (
+        <Select required value={value} onValueChange={onChange}>
+          <SelectTrigger>
+            <SelectValue placeholder="Choose one" />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectGroup>
+              {shown.map(({ id, name }) => (
+                <SelectItem key={id} value={id} className="pointer-coarse:py-2.5">
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      )}
     </Field>
   )
 }
