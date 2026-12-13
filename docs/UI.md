@@ -41,7 +41,7 @@ Slack-style, three columns: sidebar, chat in the middle, a details panel on the 
 3. **Create / edit agent:** full page with its own URL, in sections
    - Basics: name, role, colour
    - Instructions: editor for `AGENTS.md`
-   - Model: runtime → provider → model (each dropdown filters the next)
+   - Model: runtime → provider → model (each dropdown filters the next; the model list has a search box)
    - Access: checkboxes for shared skills and MCP servers
 4. **Library**
    - Skills: list, open `SKILL.md`, see which agents use each
