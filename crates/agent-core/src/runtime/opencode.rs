@@ -70,10 +70,10 @@ impl Runtime for OpenCode {
         let dir = home.opencode_dir();
         Box::pin(async move {
             fs::create_dir_all(&dir)?;
-            let (providers, models) = tokio::try_join!(
-                list(&program, &dir, &["auth", "list", "--format", "json"]),
-                list(&program, &dir, &["models", "--standalone"]),
-            )?;
+            // One at a time: on a new machine both would set up opencode's database.
+            let auth = ["auth", "list", "--standalone", "--format", "json"];
+            let providers = list(&program, &dir, &auth).await?;
+            let models = list(&program, &dir, &["models", "--standalone"]).await?;
             Ok(RuntimeInfo {
                 providers: serde_json::from_str(&providers)
                     .map_err(|e| Error::Runtime(format!("unexpected opencode output: {e}")))?,
