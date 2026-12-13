@@ -80,6 +80,16 @@ async fn failures_end_with_a_single_error() {
         ]
     );
 
+    let events = collect(
+        opencode
+            .send(&home, &agent, "busy-model", None, None)
+            .unwrap(),
+    )
+    .await;
+    assert!(
+        matches!(&events[..], [_, Event::Error(message)] if message.contains("rate limit reached"))
+    );
+
     let events = collect(opencode.send(&home, &agent, "crash", None, None).unwrap()).await;
     assert!(matches!(&events[..], [Event::Error(message)] if message.ends_with(": boom")));
 

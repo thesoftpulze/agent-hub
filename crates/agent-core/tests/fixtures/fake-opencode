@@ -14,6 +14,9 @@ case "$message" in
   bad-model)
     echo '{"type":"error","sessionID":"ses_1","error":{"type":"provider.no-route","message":"Model unavailable"}}'
     exit 1 ;;
+  busy-model)
+    echo '{"type":"error","sessionID":"ses_1","error":{"type":"provider.rate-limit","message":"Provider returned error"}}'
+    exit 1 ;;
 esac
 echo "not json"
 echo '{"type":"step_start","sessionID":"ses_1","part":{}}'
