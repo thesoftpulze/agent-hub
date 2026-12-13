@@ -32,6 +32,9 @@ export function SettingsPage() {
               )}
             </div>
           ))}
+          <Notice>
+            To add OpenRouter or another provider, run opencode auth login in a terminal.
+          </Notice>
         </Section>
         <Section title="Data folder">
           <div>

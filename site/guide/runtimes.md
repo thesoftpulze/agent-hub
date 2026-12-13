@@ -9,6 +9,18 @@ A runtime is the program that does an agent's work. You choose a runtime, a prov
 
 **Settings** shows which ones are ready.
 
+## OpenRouter
+
+OpenRouter gives you models from many companies with one API key. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys), then connect it and paste the key when asked:
+
+```bash
+docker compose exec hub opencode auth login openrouter
+```
+
+Reload Agent Hub and choose the runtime `opencode` and the provider **OpenRouter** for an agent. Models whose name ends in `:free` cost nothing but have tighter limits.
+
+You can also put `OPENROUTER_API_KEY` in `.env` and run `docker compose up --detach`. Other providers work the same way: run `opencode auth login` without a name to pick one.
+
 ## Claude
 
 Agent Hub runs the official `claude` program, which is how a Claude Pro or Max subscription may be used.

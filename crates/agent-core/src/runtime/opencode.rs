@@ -239,7 +239,13 @@ fn parse(line: &Line) -> Option<Event> {
                 error: (state["status"] == "error").then(|| describe(&state["error"])),
             }))
         }
-        "error" => Some(Event::Error(describe(&line.error))),
+        "error" => Some(Event::Error(match line.error["type"].as_str() {
+            Some("provider.rate-limit") => format!(
+                "{} (rate limit reached: try again later or use another model)",
+                describe(&line.error)
+            ),
+            _ => describe(&line.error),
+        })),
         _ => None,
     }
 }
