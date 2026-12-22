@@ -128,6 +128,26 @@ impl Store {
             .collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Entries saved after `id`, by any process, oldest first.
+    pub fn entries_after(&self, id: i64, limit: u32) -> Result<Vec<Entry>> {
+        Ok(self
+            .connection()
+            .prepare_cached(
+                "SELECT id, agent, turn, kind, text, created_at FROM entries
+                 WHERE id > ?1 ORDER BY id LIMIT ?2",
+            )?
+            .query_map(params![id, limit], read_entry)?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn last_id(&self) -> Result<i64> {
+        Ok(self
+            .connection()
+            .query_row("SELECT COALESCE(MAX(id), 0) FROM entries", [], |row| {
+                row.get(0)
+            })?)
+    }
+
     /// All entries of one turn, oldest first.
     pub fn turn(&self, turn: i64) -> Result<Vec<Entry>> {
         Ok(self

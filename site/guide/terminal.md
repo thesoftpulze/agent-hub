@@ -17,6 +17,6 @@ docker compose exec hub agentctl chat sam "Introduce yourself"
 | `agentctl skill link sam release-notes` | Give a skill. `unlink` takes it away |
 | `agentctl mcp allow sam github` | Give an MCP server. `deny` takes it away |
 
-Changes made in the terminal show up in the browser after a reload.
+Chats and changes made in the terminal show up in an open browser within a second, and the agent shows as busy while it works.
 
 `agent-hub password` sets or changes the sign-in password.

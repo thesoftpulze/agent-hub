@@ -330,3 +330,73 @@ async fn pieces_of_a_reply_are_shown_live_but_only_the_reply_is_saved() {
         ]
     );
 }
+
+const WATCH: Duration = Duration::from_millis(20);
+
+#[tokio::test]
+async fn the_hub_shows_turns_that_another_process_ran() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+
+    let other = hub.supervisor();
+    let contents = run(&other, "sam", "hello").await;
+    assert!(contents.contains(&Content::Done), "{contents:?}");
+
+    let mut seen = Vec::new();
+    while !seen.contains(&Content::Done) {
+        if let Update::Entry(entry) = next(&mut updates).await {
+            assert_eq!(entry.agent, "sam");
+            seen.push(entry.content);
+        }
+    }
+    assert_eq!(seen.first(), Some(&Content::User("hello".into())));
+}
+
+#[tokio::test]
+async fn an_agent_busy_in_another_process_shows_as_busy_until_it_stops() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+
+    let other = hub.supervisor();
+    other.send("sam", "hang").unwrap();
+    wait_for_status(&mut updates, Status::Busy).await;
+    assert_eq!(watcher.status("sam"), Status::Busy);
+
+    other.cancel("sam");
+    wait_for_status(&mut updates, Status::Idle).await;
+    assert_eq!(watcher.status("sam"), Status::Idle);
+}
+
+#[tokio::test]
+async fn agents_changed_by_another_process_reload_the_list() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+
+    hub.create("ria");
+    while !matches!(next(&mut updates).await, Update::AgentsChanged) {}
+}
+
+#[tokio::test]
+async fn the_hub_does_not_repeat_its_own_entries() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+    let turn = watcher.send("sam", "hello").unwrap();
+    wait_for_end(&mut updates, turn).await;
+    tokio::time::sleep(WATCH * 5).await;
+
+    let mut ids = Vec::new();
+    while let Ok(update) = updates.try_recv() {
+        if let Update::Entry(entry) = update {
+            ids.push(entry.id);
+        }
+    }
+    assert!(ids.is_empty(), "sent again: {ids:?}");
+}

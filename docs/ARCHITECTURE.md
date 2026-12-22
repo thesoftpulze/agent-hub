@@ -92,7 +92,7 @@ Implementations: `opencode`, `claude-code`, later `codex`. Both start one CLI pr
 ### Supervisor
 - One queue per agent: agents run in parallel, each agent handles its own messages in order.
 - A lock file per agent keeps that order across processes, for example the hub and `agentctl`.
-- Tracks status: `idle`, `busy`, `error` (last turn failed, still accepts messages), `stopped`. Status is kept in memory, so a restart clears it.
+- Tracks status: `idle`, `busy`, `error` (last turn failed, still accepts messages), `stopped`. Status is kept in memory, so a restart clears it. An agent whose lock another process holds shows as `busy`.
 - Cancel ends the current turn; stop also drops queued messages and refuses new ones until started again.
 - A turn runs to its end even if nobody is watching. Watchers subscribe to live updates, which carry the same entries that are saved to history, plus pieces of a reply while it is written. Those pieces are never saved: the finished reply replaces them.
 
@@ -118,7 +118,7 @@ A thin layer over `agent-core`; it holds no agent logic.
 | `GET /api/updates` | SSE: entries, status changes and turn endings for all agents |
 
 - The UI loads data once, then applies updates from the one SSE stream. It reloads everything after a reconnect.
-- Turns and edits made by `agentctl` run in another process, so they show up on the next reload, not live.
+- Turns and edits made by `agentctl` run in another process. Once a browser is connected, the hub checks every second for history entries it didn't write, changed agent files and agent locks held elsewhere, and sends them as live updates too.
 - `frontend/dist` is embedded in the binary at build time.
 
 ## Main agent
