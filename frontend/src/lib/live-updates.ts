@@ -37,7 +37,8 @@ export function useLiveUpdates() {
   return connected
 }
 
-function apply(client: QueryClient, update: Update) {
+/** Applies one live update to the cached data. Exported for tests. */
+export function apply(client: QueryClient, update: Update) {
   if (update.type === "entry") {
     addEntry(client, keys.history(update.agent), (entries) =>
       [...entries, update].sort((a, b) => a.turn - b.turn || a.id - b.id)

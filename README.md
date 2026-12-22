@@ -70,12 +70,17 @@ CI runs the same checks:
 
 ```bash
 pnpm --dir frontend check
+pnpm --dir frontend test
 pnpm --dir frontend build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build --workspace --locked
 cargo test --workspace --locked
+pnpm --dir frontend exec playwright install chromium   # once
+pnpm --dir frontend test:browser
 ```
+
+The browser test starts `target/debug/agent-hub` with a fake opencode, so it needs no account.
 
 ## Docs
 
