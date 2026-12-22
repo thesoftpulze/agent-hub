@@ -86,6 +86,15 @@ export type Session = { required: boolean; signed_in: boolean }
 
 export type System = { version: string; home: string; docker: boolean }
 
+export type UpdateStatus = {
+  current: string
+  latest: string | null
+  available: boolean
+  docker: boolean
+  disabled: boolean
+  error: string | null
+}
+
 export type Access = "skills" | "mcp"
 
 export class ApiError extends Error {
@@ -163,4 +172,5 @@ export const api = {
   activity: () => request<Entry[]>("GET", "/activity"),
   system: () => request<System>("GET", "/system"),
   runtimes: () => request<Runtime[]>("GET", "/runtimes"),
+  update: () => request<UpdateStatus>("GET", "/system/update"),
 }

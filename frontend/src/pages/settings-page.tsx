@@ -1,9 +1,17 @@
 import { useTheme } from "next-themes"
+import { Command } from "@/components/command"
 import { Button } from "@/components/ui/button"
 import { Maker } from "@/layout/maker"
 import { Chip, Notice, PageBody, PageHeader, Section } from "@/layout/page"
 import { panelClass } from "@/layout/shell"
-import { useRuntimes, useSession, useSignOut, useSystem } from "@/lib/queries"
+import type { UpdateStatus } from "@/lib/api"
+import {
+  useRuntimes,
+  useSession,
+  useSignOut,
+  useSystem,
+  useUpdateStatus,
+} from "@/lib/queries"
 
 export function SettingsPage() {
   const system = useSystem()
@@ -75,6 +83,7 @@ export function SettingsPage() {
         <Section title="About">
           <div className="flex flex-col gap-1">
             <p>Agent Hub {system.data && `version ${system.data.version}`}</p>
+            <UpdateNotice />
             <p className="flex flex-wrap gap-x-4 text-muted-foreground">
               {aboutLinks.map(({ label, href }) => (
                 <a
@@ -94,6 +103,38 @@ export function SettingsPage() {
       </PageBody>
     </main>
   )
+}
+
+function UpdateNotice() {
+  const update = useUpdateStatus()
+  if (!update.data || update.data.disabled) return null
+  const { available, latest, error } = update.data
+  if (error) return <Notice>Couldn't check for updates: {error}</Notice>
+  if (!available) return <Notice>This is the latest release.</Notice>
+  return (
+    <div className="flex flex-col gap-2">
+      <p>
+        Version {latest} is available.{" "}
+        <a
+          className="underline underline-offset-4"
+          href={`${repository}/releases/tag/v${latest}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          What's new
+        </a>
+      </p>
+      {updateCommands(update.data).map((command) => (
+        <Command key={command} text={command} />
+      ))}
+    </div>
+  )
+}
+
+function updateCommands({ docker }: UpdateStatus) {
+  return docker
+    ? ["docker compose pull", "docker compose up --detach"]
+    : ["agent-hub update"]
 }
 
 const repository = "https://github.com/thesoftpulze/agent-hub"

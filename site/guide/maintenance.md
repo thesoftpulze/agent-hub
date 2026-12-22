@@ -2,6 +2,8 @@
 
 ## Update
 
+These steps are for Docker. If you used the install script, run `agent-hub update` instead ([details](./install#update)). **Settings** shows when a new release is out.
+
 ```bash
 docker compose pull
 ```

@@ -47,8 +47,14 @@ jobs:
     with:
       version: ${{ needs.check.outputs.version }}
 
+  binaries:
+    needs: check
+    uses: ./.github/workflows/binaries.yml
+    with:
+      upload: true
+
   publish:
-    needs: [check, image]
+    needs: [check, image, binaries]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -68,11 +74,21 @@ jobs:
             --annotation "index:org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --annotation "index:org.opencontainers.image.licenses=MIT" \
             "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: agent-hub-linux-*.tar.gz
+          merge-multiple: true
+          path: downloads
       - run: |
-          notes="\`docker pull $IMAGE:$VERSION\`"
+          cd downloads
+          sha256sum agent-hub-linux-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - run: |
+          notes="Docker: \`docker pull $IMAGE:$VERSION\`"
+          notes+=$'\n\n'"Without Docker: \`curl -fsSL https://thesoftpulze.github.io/agent-hub/install.sh | sh\`"
           notes+=$'\n\n'"Agent Hub is a free and open-source product of [The SoftPulze](https://github.com/thesoftpulze)."
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --generate-notes --notes "$notes"
+            --generate-notes --notes "$notes" downloads/*
 
   site:
     needs: publish

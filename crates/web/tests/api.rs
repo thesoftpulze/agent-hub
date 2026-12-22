@@ -3,9 +3,10 @@ use std::time::Duration;
 
 use agent_core::runtime::{OpenCode, Runtime};
 use agent_core::{Home, Registry, RuntimeKind, Store, Supervisor};
+use laravel::http::client;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 const FAKE: &str = concat!(
@@ -195,6 +196,38 @@ async fn system_says_how_the_hub_runs(app: Application) {
     let system: Value = app.get("/api/system").await.json();
     assert_eq!(system["version"], env!("CARGO_PKG_VERSION"));
     assert!(system["docker"].is_boolean());
+}
+
+#[laravel::test(app = hub)]
+async fn settings_learns_about_a_newer_release(app: Application) {
+    app.scope(async || {
+        let http = client::fake().with(
+            "api.github.com/repos/thesoftpulze/agent-hub/releases/latest",
+            json!({ "tag_name": "v99.0.0" }),
+        );
+        let status: Value = app.get("/api/system/update").await.json();
+        assert_eq!(status["latest"], "99.0.0");
+        assert_eq!(status["available"], true);
+        assert_eq!(status["current"], env!("CARGO_PKG_VERSION"));
+        app.get("/api/system/update").await.assert_ok();
+        http.assert_sent_count(1);
+    })
+    .await;
+}
+
+#[laravel::test(app = hub)]
+async fn the_update_command_says_when_it_is_up_to_date(app: Application) {
+    app.scope(async || {
+        let _http = client::fake().with(
+            "api.github.com/*",
+            json!({ "tag_name": format!("v{}", env!("CARGO_PKG_VERSION")) }),
+        );
+        app.command("update --check")
+            .await
+            .assert_successful()
+            .assert_error_output_contains("is up to date");
+    })
+    .await;
 }
 
 #[laravel::test(app = hub)]
