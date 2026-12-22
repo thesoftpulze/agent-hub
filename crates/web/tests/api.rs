@@ -191,6 +191,13 @@ async fn the_library_never_reveals_secret_values(app: Application) {
 }
 
 #[laravel::test(app = hub)]
+async fn system_says_how_the_hub_runs(app: Application) {
+    let system: Value = app.get("/api/system").await.json();
+    assert_eq!(system["version"], env!("CARGO_PKG_VERSION"));
+    assert!(system["docker"].is_boolean());
+}
+
+#[laravel::test(app = hub)]
 async fn runtimes_list_their_providers_and_models(app: Application) {
     let runtimes: Value = app.get("/api/runtimes").await.json();
     assert_eq!(runtimes[0]["name"], "opencode");

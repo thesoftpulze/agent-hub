@@ -49,7 +49,8 @@ Slack-style, three columns: sidebar, chat in the middle, a details panel on the 
    - Access matrix: agents × skills/MCP grid, tick to grant
 5. **Main agent:** normal chat; actions appear as result cards ("✓ Created agent qa"); destructive actions and access grants show Confirm / Cancel first.
 6. **Activity:** one feed across all agents (turns, tool calls, errors, main agent actions), filterable by agent.
-7. **Settings:** detected runtimes and login status, data folder, sign-in, theme.
+7. **Settings:** detected runtimes and login status, data folder, sign-in, theme, and About (version, links, The SoftPulze credit).
+   **First run:** until the first agent exists, the home page lists each runtime as ready, installed but not signed in, or missing, with the command to copy for each missing piece, then **New agent**.
 8. **Sign in:** one password field; only shown when a password is required.
 
 Extras: ⌘K command palette, dark mode by default.

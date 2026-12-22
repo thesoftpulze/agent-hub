@@ -84,7 +84,7 @@ export type Runtime = {
 
 export type Session = { required: boolean; signed_in: boolean }
 
-export type System = { version: string; home: string }
+export type System = { version: string; home: string; docker: boolean }
 
 export type Access = "skills" | "mcp"
 
