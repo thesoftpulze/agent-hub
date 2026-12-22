@@ -18,6 +18,15 @@ case "$message" in
     line '"type":"result","is_error":true,"errors":["No conversation found with session ID: ses_0"]'
     exit 1 ;;
   /context) line '"type":"result","is_error":false,"result":"10% used"'; exit ;;
+  stream)
+    delta() { line "\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"$1\"}}"; }
+    line '"type":"stream_event","event":{"type":"message_start","message":{}}'
+    delta Hel
+    delta lo
+    printf '{"type":"stream_event","parent_tool_use_id":"t9","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"sub"}}}\n'
+    reply '{"type":"text","text":"Hello"}'
+    line '"type":"result","is_error":false,"result":"Hello"'
+    exit ;;
   hang)
     sleep 60 & child=$!
     trap 'sleep 0.3; kill $child; echo stopped > stopped; exit 143' TERM

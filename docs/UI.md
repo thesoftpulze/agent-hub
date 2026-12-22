@@ -88,5 +88,5 @@ Agent chat, main agent with confirmations, create/edit agent, Library, Activity,
 
 Differences from the mockups:
 
-- Replies and tool calls appear as each one finishes, not word by word (see [RUNTIMES.md](RUNTIMES.md)).
+- Claude Code replies appear word by word. opencode replies and all tool calls appear as each one finishes (see [RUNTIMES.md](RUNTIMES.md)).
 - Skills and MCP servers are added as files; the Library shows them and manages access.

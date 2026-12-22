@@ -63,6 +63,7 @@ impl Runtime for ClaudeCode {
         let mut command = Command::new(&self.program);
         command
             .args(["--print", "--verbose", "--output-format", "stream-json"])
+            .arg("--include-partial-messages")
             .args(["--model", &agent.model])
             .arg("--append-system-prompt-file")
             .arg(home.instructions_file(&agent.name))
@@ -247,6 +248,7 @@ impl Output {
                 self.workspace = format!("{}/", line["cwd"].as_str().unwrap_or_default());
                 Vec::new()
             }
+            Some("stream_event") if !from_subagent => read_delta(&line["event"]),
             Some("assistant") if !from_subagent => self.read_reply(&line),
             Some("user") if !from_subagent => self.read_tool_results(&line),
             Some("result") => self.read_end(&line),
@@ -331,6 +333,17 @@ impl Output {
             return Vec::new();
         }
         self.read_text(&line["result"]).into_iter().collect()
+    }
+}
+
+/// A piece of reply text from `--include-partial-messages`; other stream events are skipped.
+fn read_delta(event: &Value) -> Vec<Event> {
+    let delta = &event["delta"];
+    match delta["text"].as_str() {
+        Some(text) if event["type"] == "content_block_delta" && delta["type"] == "text_delta" => {
+            vec![Event::TextDelta(text.to_owned())]
+        }
+        _ => Vec::new(),
     }
 }
 

@@ -5,16 +5,29 @@ import { Markdown } from "@/chat/markdown"
 import { Question, type QuestionState } from "@/chat/question"
 import { ToolLine } from "@/chat/tool-line"
 import { groupTurns, type Turn } from "@/chat/turns"
-import type { Agent, Entry } from "@/lib/api"
+import type { Agent, Draft, Entry } from "@/lib/api"
 import { formatTime, isShownElsewhere } from "@/lib/format"
 
-export function Thread({ agent, entries }: { agent: Agent; entries: Entry[] }) {
+export function Thread({
+  agent,
+  entries,
+  draft = null,
+}: {
+  agent: Agent
+  entries: Entry[]
+  draft?: Draft
+}) {
   return groupTurns(entries, agent.status === "busy").map((turn) => (
-    <TurnView key={turn.id} turn={turn} agent={agent} />
+    <TurnView
+      key={turn.id}
+      turn={turn}
+      agent={agent}
+      draft={draft?.turn === turn.id ? draft.text : ""}
+    />
   ))
 }
 
-function TurnView({ turn, agent }: { turn: Turn; agent: Agent }) {
+function TurnView({ turn, agent, draft }: { turn: Turn; agent: Agent; draft: string }) {
   const { message, replies, state } = turn
   const started = replies[0] ?? message
   const answerTo = (ask: number): QuestionState => {
@@ -62,7 +75,8 @@ function TurnView({ turn, agent }: { turn: Turn; agent: Agent }) {
                 <Reply key={entry.id} entry={entry} />
               )
             )}
-            {state === "running" && !waiting && (
+            {state === "running" && draft && <Markdown>{draft}</Markdown>}
+            {state === "running" && !waiting && !draft && (
               <p role="status" className="text-muted-foreground motion-safe:animate-pulse">
                 Working…
               </p>

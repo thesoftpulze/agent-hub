@@ -9,6 +9,8 @@ A runtime is the program that does an agent's work. You choose a runtime, a prov
 
 **Settings** shows which ones are ready.
 
+Claude Code agents type their replies as they write them. opencode agents show each reply once it is finished.
+
 ## OpenRouter
 
 OpenRouter gives you models from many companies with one API key. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys), then connect it and paste the key when asked:

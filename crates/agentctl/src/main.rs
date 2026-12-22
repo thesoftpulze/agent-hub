@@ -186,6 +186,8 @@ async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Resul
     let mut updates = supervisor.subscribe();
     let turn = supervisor.send(name, message)?;
     let mut failure = None;
+    // Whether the reply being written has already been shown piece by piece.
+    let mut typed = false;
     loop {
         let update = tokio::select! {
             update = updates.recv() => update?,
@@ -200,6 +202,10 @@ async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Resul
                 Content::Error(error) => failure = Some(error),
                 Content::Stopped => failure = Some("stopped".to_owned()),
                 Content::User(_) | Content::Main(_) => {}
+                Content::Agent(_) if typed => {
+                    typed = false;
+                    println!();
+                }
                 Content::Ask(ask) => {
                     print_ask(&ask);
                     let supervisor = supervisor.clone();
@@ -210,6 +216,15 @@ async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Resul
                 }
                 _ => print_entry(&entry),
             },
+            Update::Delta {
+                agent,
+                turn: of,
+                text,
+            } if agent == name && of == turn => {
+                typed = true;
+                print!("{text}");
+                io::stdout().flush()?;
+            }
             Update::TurnEnded { turn: ended, .. } if ended == turn => break,
             _ => {}
         }

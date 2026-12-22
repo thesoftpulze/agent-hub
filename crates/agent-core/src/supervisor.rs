@@ -72,6 +72,13 @@ pub enum Update {
         agent: String,
         turn: i64,
     },
+    /// Part of a reply while it is being written. It is not saved; the reply's own entry
+    /// replaces it.
+    Delta {
+        agent: String,
+        turn: i64,
+        text: String,
+    },
     /// The main agent created, changed or deleted an agent.
     AgentsChanged,
 }
@@ -395,6 +402,14 @@ impl Shared {
                 Event::Session(session) => {
                     self.store
                         .set_session(&agent.name, agent.runtime, &session)?;
+                    continue;
+                }
+                Event::TextDelta(text) => {
+                    self.publish(Update::Delta {
+                        agent: agent.name.clone(),
+                        turn,
+                        text,
+                    });
                     continue;
                 }
                 Event::Text(text) => Content::Agent(text),

@@ -20,7 +20,7 @@ Each turn runs `opencode run --standalone --format json` (opencode 2.x) in the a
 - Skills found elsewhere (such as `~/.agents/skills`) are denied; only granted ones are allowed.
 - opencode also reads `opencode.json`, `.opencode/` and `AGENTS.md` from the workspace and its parent folders, so a project's own config applies to an agent working there.
 - `run` cannot ask for permission: anything set to "ask" is rejected.
-- Text and tool calls arrive once finished, not word by word. Live typing in the UI will need opencode's server API.
+- Text and tool calls arrive once finished, not word by word: `opencode run` has no option for partial output. Live typing would need `opencode acp` (the Agent Client Protocol over stdio, which sends replies in chunks) or opencode's own server API. See [DECISIONS.md](DECISIONS.md) #50.
 
 ## How `claude-code` is run
 
@@ -29,6 +29,7 @@ Each turn runs the official, unmodified `claude --print --output-format stream-j
 - Your own Claude settings, skills, hooks, MCP servers, connectors, memory and `~/.claude/CLAUDE.md` are not visible to agents. The login is shared.
 - A workspace's own `CLAUDE.md`, `AGENTS.md` and `.claude/` apply, including its hooks. Its `.mcp.json` does not. Only point an agent at folders you trust.
 - The agent can run shell commands, and edit files in its workspace. File tools can't reach outside it, but the shell can. Anything that would ask for permission is refused.
+- Replies arrive word by word (`--include-partial-messages`). The pieces go to the browser and `agentctl` as they come and are never saved; the whole reply is saved once it is finished.
 - `AGENTS.md` is read again for every message, so changes apply to running conversations too.
 - Models are `sonnet`, `opus`, `haiku` and `fable`, always the latest version of each. Which ones work depends on your plan.
 - Agents on the `claude` provider never see `ANTHROPIC_API_KEY`, because `claude` would use the key instead of the subscription.

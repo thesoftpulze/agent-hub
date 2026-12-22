@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useQueryClient, type QueryClient } from "@tanstack/react-query"
-import type { Agent, AgentDetails, Entry, Update } from "@/lib/api"
+import type { Agent, AgentDetails, Draft, Entry, Update } from "@/lib/api"
 import { keys } from "@/lib/queries"
 
 /** Keeps the cached data current while the page is open. Returns whether it is connected. */
@@ -14,6 +14,8 @@ export function useLiveUpdates() {
       for (const queryKey of [keys.agents, ["history"], keys.activity]) {
         void client.invalidateQueries({ queryKey })
       }
+      // Pieces sent while disconnected are gone; the saved reply follows.
+      client.setQueriesData<Draft>({ queryKey: ["draft"] }, null)
     }
     source.addEventListener("open", () => {
       setConnected(true)
@@ -39,7 +41,15 @@ export function useLiveUpdates() {
 
 /** Applies one live update to the cached data. Exported for tests. */
 export function apply(client: QueryClient, update: Update) {
-  if (update.type === "entry") {
+  if (update.type === "delta") {
+    const { agent, turn, text } = update
+    client.setQueryData<Draft>(keys.draft(agent), (draft) =>
+      draft?.turn === turn ? { turn, text: draft.text + text } : { turn, text }
+    )
+  } else if (update.type === "entry") {
+    if (update.kind !== "user" && update.kind !== "main" && update.kind !== "ask") {
+      client.setQueryData<Draft>(keys.draft(update.agent), null)
+    }
     addEntry(client, keys.history(update.agent), (entries) =>
       [...entries, update].sort((a, b) => a.turn - b.turn || a.id - b.id)
     )

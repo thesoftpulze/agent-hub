@@ -65,6 +65,9 @@ pub type EventStream = mpsc::Receiver<Event>;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Session(String),
+    /// Part of a reply while it is being written. Shown live, never saved: the whole reply
+    /// follows as `Text`.
+    TextDelta(String),
     Text(String),
     ToolCall(ToolCall),
     Done,
