@@ -17,7 +17,13 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && install -D -t /out target/release/agent-hub target/release/agentctl
 
 FROM node:26-trixie-slim
-LABEL org.opencontainers.image.licenses=MIT
+LABEL org.opencontainers.image.title="Agent Hub" \
+      org.opencontainers.image.description="Run your own team of AI agents, side by side, on your own server. A free and open-source product of The SoftPulze." \
+      org.opencontainers.image.vendor="The SoftPulze" \
+      org.opencontainers.image.authors="The SoftPulze" \
+      org.opencontainers.image.url="https://thesoftpulze.github.io/agent-hub/" \
+      org.opencontainers.image.documentation="https://thesoftpulze.github.io/agent-hub/guide/getting-started" \
+      org.opencontainers.image.licenses=MIT
 ARG OPENCODE_VERSION=2.5.1
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \

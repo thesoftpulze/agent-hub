@@ -1,5 +1,6 @@
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
+import { Maker } from "@/layout/maker"
 import { Chip, Notice, PageBody, PageHeader, Section } from "@/layout/page"
 import { panelClass } from "@/layout/shell"
 import { useRuntimes, useSession, useSignOut, useSystem } from "@/lib/queries"
@@ -71,10 +72,36 @@ export function SettingsPage() {
             </Chip>
           </div>
         </Section>
+        <Section title="About">
+          <div className="flex flex-col gap-1">
+            <p>Agent Hub {system.data && `version ${system.data.version}`}</p>
+            <p className="flex flex-wrap gap-x-4 text-muted-foreground">
+              {aboutLinks.map(({ label, href }) => (
+                <a
+                  key={href}
+                  className="hover:text-foreground"
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {label}
+                </a>
+              ))}
+            </p>
+          </div>
+          <Maker className="self-start" />
+        </Section>
       </PageBody>
     </main>
   )
 }
+
+const repository = "https://github.com/thesoftpulze/agent-hub"
+const aboutLinks = [
+  { label: "Documentation", href: "https://thesoftpulze.github.io/agent-hub/" },
+  { label: "Source code", href: repository },
+  { label: "Report a problem", href: `${repository}/issues` },
+]
 
 const signInCommands: Record<string, string> = {
   opencode: "opencode auth login",

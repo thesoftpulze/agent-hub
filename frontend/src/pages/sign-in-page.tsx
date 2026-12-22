@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Maker } from "@/layout/maker"
 import { Notice } from "@/layout/page"
 import { useSignIn } from "@/lib/queries"
 
@@ -8,7 +9,7 @@ export function SignInPage() {
   const [password, setPassword] = useState("")
   const signIn = useSignIn()
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4 text-[15px]/relaxed">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-4 text-[15px]/relaxed">
       <form
         className="flex w-full max-w-90 flex-col gap-5 rounded-[18px] bg-card p-6"
         onSubmit={(event) => {
@@ -36,6 +37,7 @@ export function SignInPage() {
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>
       </form>
+      <Maker />
     </main>
   )
 }

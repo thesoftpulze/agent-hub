@@ -9,7 +9,11 @@ export default defineConfig({
   base: "/agent-hub/",
   cleanUrls: true,
   ignoreDeadLinks: "localhostLinks",
-  head: [["link", { rel: "icon", type: "image/svg+xml", href: "/agent-hub/favicon.svg" }]],
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/agent-hub/favicon.svg" }],
+    ["meta", { name: "author", content: "The SoftPulze" }],
+    ["meta", { property: "og:site_name", content: "Agent Hub by The SoftPulze" }],
+  ],
   sitemap: { hostname: "https://thesoftpulze.github.io/agent-hub/" },
   themeConfig: {
     logo: "/favicon.svg",
@@ -42,6 +46,10 @@ export default defineConfig({
     editLink: {
       pattern: `${repository}/edit/main/site/:path`,
       text: "Suggest a change to this page",
+    },
+    footer: {
+      message: "Free and open source under the MIT licence",
+      copyright: 'A product of <a href="https://github.com/thesoftpulze">The SoftPulze</a>',
     },
     search: { provider: "local" },
     outline: "deep",

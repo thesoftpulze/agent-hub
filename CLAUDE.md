@@ -11,10 +11,11 @@ Free, open-source product of The SoftPulze: a self-hosted, browser-first hub for
 - docs/RELEASING.md: publishing the image, release and website
 - site/: landing page and user docs; update them when behaviour changes
 - docs/UI.md: agreed UI (layout, screens, look, mockups link)
+- docs/BRAND.md: how Agent Hub names and credits The SoftPulze
 
 ## Current focus
 
-The current plan in docs/PLAN.md, phase by phase. Phase 0 (groundwork) is done; next is phase 1, The SoftPulze branding.
+The current plan in docs/PLAN.md, phase by phase. Phases 0 and 1 are done except the licence holder, which waits for Ashok; next is phase 2, our own VPS.
 
 ## Working rules
 
@@ -22,3 +23,4 @@ The current plan in docs/PLAN.md, phase by phase. Phase 0 (groundwork) is done; 
 - Aim for easy to install, simple to use and easy to maintain, without losing power.
 - `agent-core` must never depend on the web layer.
 - Record decisions in docs/DECISIONS.md and update the relevant doc.
+- Agent Hub is a free, open-source product of The SoftPulze. Every new doc, page, release note, credit file and package listing names and credits "The SoftPulze", spelled exactly so (see docs/BRAND.md).
