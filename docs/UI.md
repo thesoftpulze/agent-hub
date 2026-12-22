@@ -83,7 +83,7 @@ See [DECISIONS.md](DECISIONS.md) #10-15 for the reasons.
 
 ## Built so far
 
-Agent chat, main agent with confirmations, create/edit agent, Library, Activity, Settings, ⌘K and both themes. Auth comes in phase 5. Build phases are in [PLAN.md](PLAN.md).
+Agent chat, main agent with confirmations, create/edit agent, Library, Activity, Settings, sign-in, ⌘K and both themes. What comes next is in [PLAN.md](PLAN.md).
 
 Differences from the mockups:
 
