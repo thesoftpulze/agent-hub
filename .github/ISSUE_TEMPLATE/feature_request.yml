@@ -1,0 +1,23 @@
+name: Idea
+description: Suggest a change or a new feature
+labels: [feature]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Agent Hub aims to stay easy to install, simple to use and easy to maintain.
+        Ideas that remove steps for users are especially welcome.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The problem or the job, not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you imagine it working, and anything you tried instead.
+    validations:
+      required: true

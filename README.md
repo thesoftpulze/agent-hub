@@ -94,6 +94,10 @@ The browser test starts `target/debug/agent-hub` with a fake opencode, so it nee
 | [docs/UI.md](docs/UI.md) | Agreed UI: layout, screens and behaviour |
 | [docs/BRAND.md](docs/BRAND.md) | How Agent Hub names and credits The SoftPulze |
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and report security problems as [SECURITY.md](SECURITY.md) explains.
+
 ## About The SoftPulze
 
 Agent Hub is made and maintained by [The SoftPulze](https://github.com/thesoftpulze), which builds free and open-source tools for developers.
