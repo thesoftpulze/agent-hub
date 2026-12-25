@@ -5,6 +5,9 @@ use crate::manager;
 use crate::mcp::McpServer;
 use crate::{Agent, Error, Home, Result, fs, linker, runtime};
 
+/// The agent files and when each last changed, to notice edits made elsewhere.
+pub type Fingerprint = Vec<(String, Option<std::time::SystemTime>)>;
+
 /// Agents stored as plain files under the data folder.
 #[derive(Debug, Clone)]
 pub struct Registry {
@@ -39,6 +42,26 @@ impl Registry {
         };
         fs::write_if_changed(&self.home.instructions_file(&agent.name), &instructions)?;
         self.save(agent)
+    }
+
+    /// Changes whenever an agent is created, deleted or edited, by any process.
+    pub fn fingerprint(&self) -> Fingerprint {
+        let Ok(entries) = self.home.agents_dir().read_dir() else {
+            return Vec::new();
+        };
+        let modified = |path: std::path::PathBuf| path.metadata().and_then(|m| m.modified()).ok();
+        let mut files: Vec<_> = entries
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .flat_map(|name| {
+                [
+                    self.home.agent_file(&name),
+                    self.home.instructions_file(&name),
+                ]
+            })
+            .map(|path| (path.display().to_string(), modified(path)))
+            .collect();
+        files.sort();
+        files
     }
 
     pub fn list(&self) -> Result<Vec<Agent>> {

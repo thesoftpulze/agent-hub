@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use agent_core::Supervisor;
 use laravel::http::sse::{Event, EventStream};
 use laravel::prelude::*;
@@ -12,6 +14,8 @@ pub async fn stream(
     access: Inject<Access>,
     request: Request,
 ) -> EventStream {
+    // Turns and edits made with agentctl run in their own process; this picks them up.
+    hub.watch_other_processes(Duration::from_secs(1));
     let mut updates = hub.subscribe();
     EventStream::channel(async move |sender| {
         loop {

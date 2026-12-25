@@ -23,4 +23,13 @@ impl AgentLock {
             }
         }
     }
+
+    /// Whether some holder has the agent's lock right now. A lock held by this process
+    /// counts too, so callers check their own work first.
+    pub fn is_held(home: &Home, agent: &str) -> bool {
+        let Ok(file) = File::open(home.lock_file(agent)) else {
+            return false;
+        };
+        matches!(file.try_lock(), Err(TryLockError::WouldBlock))
+    }
 }

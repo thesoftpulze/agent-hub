@@ -201,7 +201,7 @@ async fn cancel_stops_only_the_current_turn() {
     let mut updates = supervisor.subscribe();
     let hanging = supervisor.send("sam", "hang").unwrap();
     let queued = supervisor.send("sam", "next").unwrap();
-    supervisor.cancel("sam");
+    supervisor.cancel("sam").unwrap();
     wait_for_end(&mut updates, hanging).await;
     wait_for_end(&mut updates, queued).await;
 
@@ -261,7 +261,7 @@ async fn separate_processes_take_turns_on_one_agent() {
             .is_err()
     );
 
-    first.cancel("sam");
+    first.cancel("sam").unwrap();
     wait_for_end(&mut first_updates, hanging).await;
     wait_for_end(&mut second_updates, waiting).await;
 }
@@ -330,4 +330,79 @@ async fn pieces_of_a_reply_are_shown_live_but_only_the_reply_is_saved() {
             Content::Done
         ]
     );
+}
+
+const WATCH: Duration = Duration::from_millis(20);
+
+#[tokio::test]
+async fn the_hub_shows_turns_that_another_process_ran() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+
+    let other = hub.supervisor();
+    let contents = run(&other, "sam", "hello").await;
+    assert!(contents.contains(&Content::Done), "{contents:?}");
+
+    let mut seen = Vec::new();
+    while !seen.contains(&Content::Done) {
+        if let Update::Entry(entry) = next(&mut updates).await {
+            assert_eq!(entry.agent, "sam");
+            seen.push(entry.content);
+        }
+    }
+    assert_eq!(seen.first(), Some(&Content::User("hello".into())));
+}
+
+#[tokio::test]
+async fn an_agent_busy_in_another_process_shows_as_busy_until_it_stops() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+
+    let other = hub.supervisor();
+    other.send("sam", "hang").unwrap();
+    wait_for_status(&mut updates, Status::Busy).await;
+    assert_eq!(watcher.status("sam"), Status::Busy);
+    assert!(matches!(
+        watcher.cancel("sam"),
+        Err(Error::BusyElsewhere(_))
+    ));
+
+    other.cancel("sam").unwrap();
+    wait_for_status(&mut updates, Status::Idle).await;
+    assert_eq!(watcher.status("sam"), Status::Idle);
+    watcher.cancel("sam").unwrap();
+}
+
+#[tokio::test]
+async fn agents_changed_by_another_process_reload_the_list() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+
+    hub.create("ria");
+    while !matches!(next(&mut updates).await, Update::AgentsChanged) {}
+}
+
+#[tokio::test]
+async fn the_hub_does_not_repeat_its_own_entries() {
+    let hub = Hub::new(&["sam"]);
+    let watcher = hub.supervisor();
+    watcher.watch_other_processes(WATCH);
+    let mut updates = watcher.subscribe();
+    let turn = watcher.send("sam", "hello").unwrap();
+    wait_for_end(&mut updates, turn).await;
+    tokio::time::sleep(WATCH * 5).await;
+
+    let mut ids = Vec::new();
+    while let Ok(update) = updates.try_recv() {
+        if let Update::Entry(entry) = update {
+            ids.push(entry.id);
+        }
+    }
+    assert!(ids.is_empty(), "sent again: {ids:?}");
 }

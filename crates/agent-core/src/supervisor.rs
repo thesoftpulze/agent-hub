@@ -1,10 +1,13 @@
-use std::collections::{HashMap, VecDeque};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::time::Duration;
 
 use tokio::sync::{Notify, broadcast, oneshot};
 
 use crate::lock::AgentLock;
 use crate::manager::Tools;
+use crate::registry::Fingerprint;
 use crate::runtime::{self, Event, EventStream, InfoFuture, Runtime, RuntimeInfo};
 use crate::store::{Answer, Ask, Content, Entry, Store};
 use crate::tool_server::ToolServer;
@@ -26,6 +29,9 @@ struct Shared {
     /// Questions waiting for the user, by the id of their entry.
     questions: Mutex<HashMap<i64, Question>>,
     updates: broadcast::Sender<Update>,
+    /// Entries this process published, so the watcher doesn't send them twice.
+    published: Mutex<BTreeSet<i64>>,
+    watching: AtomicBool,
 }
 
 #[derive(Default)]
@@ -99,6 +105,8 @@ impl Supervisor {
                 workers: Mutex::default(),
                 questions: Mutex::default(),
                 updates: broadcast::channel(1024).0,
+                published: Mutex::default(),
+                watching: AtomicBool::new(false),
             }),
         }
     }
@@ -137,11 +145,31 @@ impl Supervisor {
         self.shared.updates.subscribe()
     }
 
+    /// Busy also covers a turn that another process, such as `agentctl`, is running, once
+    /// [`watch_other_processes`](Self::watch_other_processes) has started.
     pub fn status(&self, agent: &str) -> Status {
-        self.shared
-            .workers()
-            .get(agent)
-            .map_or(Status::Idle, |worker| worker.status)
+        if !self.shared.is_working(agent)
+            && self.shared.watching.load(Ordering::Relaxed)
+            && AgentLock::is_held(self.shared.registry.home(), agent)
+        {
+            Status::Busy
+        } else {
+            self.shared.own_status(agent)
+        }
+    }
+
+    /// Starts sending, as live updates, what other processes change: their history entries,
+    /// agent files and busy agents. Only the first call starts it, and it stops once this
+    /// supervisor is dropped. Must be called inside a Tokio runtime.
+    pub fn watch_other_processes(&self, every: Duration) {
+        if self.shared.watching.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        // Taken now, so whatever happens after this call is picked up.
+        let cursor = self.shared.store.last_id().unwrap_or(0);
+        let fingerprint = self.shared.registry.fingerprint();
+        let shared = Arc::downgrade(&self.shared);
+        tokio::spawn(watch(shared, every, cursor, fingerprint));
     }
 
     /// Queues a message and returns the id of its turn. Must be called inside a Tokio
@@ -178,13 +206,19 @@ impl Supervisor {
         Ok(turn)
     }
 
-    /// Stops the current turn. Queued messages still run.
-    pub fn cancel(&self, agent: &str) {
+    /// Stops the current turn. Queued messages still run. A turn that another process runs
+    /// can only be stopped there.
+    pub fn cancel(&self, agent: &str) -> Result<()> {
         if let Some(worker) = self.shared.workers().get(agent)
             && let Some(current) = &worker.current
         {
             current.notify_one();
+            return Ok(());
         }
+        if self.status(agent) == Status::Busy {
+            return Err(Error::BusyElsewhere(agent.to_owned()));
+        }
+        Ok(())
     }
 
     /// Stops the current turn, drops queued messages and refuses new ones.
@@ -281,7 +315,44 @@ impl Shared {
     }
 
     fn publish(&self, update: Update) {
+        if let Update::Entry(entry) = &update {
+            self.published
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(entry.id);
+        }
         let _ = self.updates.send(update);
+    }
+
+    fn own_status(&self, agent: &str) -> Status {
+        self.workers()
+            .get(agent)
+            .map_or(Status::Idle, |worker| worker.status)
+    }
+
+    /// Whether this process is running or about to run a turn for the agent.
+    fn is_working(&self, agent: &str) -> bool {
+        self.workers()
+            .get(agent)
+            .is_some_and(|worker| worker.current.is_some())
+    }
+
+    /// Publishes entries that another process saved after `cursor`, and moves it on.
+    fn catch_up(&self, cursor: &mut i64) -> Result<()> {
+        let entries = self.store.entries_after(*cursor, 500)?;
+        let mut published = self
+            .published
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for entry in entries {
+            *cursor = entry.id;
+            if !published.remove(&entry.id) {
+                let _ = self.updates.send(Update::Entry(entry));
+            }
+        }
+        let start = *cursor;
+        published.retain(|id| *id > start);
+        Ok(())
     }
 
     fn set_status(&self, agent: &str, worker: &mut Worker, status: Status) {
@@ -427,6 +498,56 @@ impl Shared {
             self.record(&agent.name, turn, content)?;
         }
         Err(Error::Turn("the runtime stopped without finishing".into()))
+    }
+}
+
+async fn watch(
+    shared: Weak<Shared>,
+    every: Duration,
+    mut cursor: i64,
+    mut fingerprint: Fingerprint,
+) {
+    // Agents shown as busy because another process holds their lock.
+    let mut busy_elsewhere = HashSet::new();
+    let mut tick = tokio::time::interval(every);
+    loop {
+        tick.tick().await;
+        let Some(shared) = shared.upgrade() else {
+            return;
+        };
+        let _ = shared.catch_up(&mut cursor);
+
+        let now = shared.registry.fingerprint();
+        if now != fingerprint {
+            fingerprint = now;
+            shared.publish(Update::AgentsChanged);
+        }
+
+        let agents = shared.registry.list().unwrap_or_default();
+        for agent in agents.iter().map(|agent| agent.name.as_str()) {
+            if shared.is_working(agent) {
+                busy_elsewhere.remove(agent);
+                continue;
+            }
+            let held = AgentLock::is_held(shared.registry.home(), agent);
+            let status = match (held, busy_elsewhere.contains(agent)) {
+                (true, false) => Status::Busy,
+                (false, true) => shared.own_status(agent),
+                _ => continue,
+            };
+            if held {
+                busy_elsewhere.insert(agent.to_owned());
+            } else {
+                busy_elsewhere.remove(agent);
+                // Entries written just before the lock was released.
+                let _ = shared.catch_up(&mut cursor);
+            }
+            shared.publish(Update::Status {
+                agent: agent.to_owned(),
+                status,
+            });
+        }
+        busy_elsewhere.retain(|name| agents.iter().any(|agent| &agent.name == name));
     }
 }
 
