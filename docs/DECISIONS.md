@@ -58,3 +58,4 @@
 | 54 | 2026-12-25 | A broken agent or MCP file is reported next to the ones that work | One typo used to hide every agent |
 | 55 | 2026-12-25 | An agent working in a terminal has its own status, without Stop or Confirm in the browser | Only the process that runs a turn can stop it or take an answer, so those buttons could only fail |
 | 56 | 2026-12-25 | The website uses a newer Vite than VitePress 1 asks for | Vite 5 gets no more security fixes, and VitePress 2 is not stable yet |
+| 57 | 2026-12-25 | The licence names The SoftPulze as the copyright holder | Agent Hub is a free, open-source product of The SoftPulze, so the licence credits it like every other place does (Ashok's decision) |

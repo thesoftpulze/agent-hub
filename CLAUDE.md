@@ -15,7 +15,7 @@ Free, open-source product of The SoftPulze: a self-hosted, browser-first hub for
 
 ## Current focus
 
-The current plan in docs/PLAN.md, phase by phase. Phases 0, 1 and 3 to 6 are built, except the licence holder, which waits for Ashok. Phase 8 lacks a code of conduct and starter issues. Next is phase 2, our own VPS, then phase 7, Telegram.
+The current plan in docs/PLAN.md, phase by phase. Phases 0, 1 and 3 to 6 are built. Phase 8 lacks a code of conduct and starter issues. Next is phase 2, our own VPS, then phase 7, Telegram.
 
 ## Working rules
 
