@@ -46,6 +46,7 @@ CI runs these, and a pull request needs them to pass:
 pnpm --dir frontend check
 pnpm --dir frontend test
 pnpm --dir frontend build
+pnpm --dir site install   # once
 pnpm --dir site build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
