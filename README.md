@@ -2,7 +2,7 @@
 
 A small, self-hosted hub for running named AI agents side by side, each with its own role, runtime, provider and model, managed from the browser.
 
-> Status: early. You can create agents and chat with them in the browser or the terminal, and let a main agent manage them for you. See [docs/PLAN.md](docs/PLAN.md).
+> Status: beta. You can create agents and chat with them in the browser or the terminal, and let a main agent manage them for you. See [docs/PLAN.md](docs/PLAN.md).
 
 ## What it does
 
@@ -40,7 +40,7 @@ Each chat continues the agent's last session; add `--new` to start over. `openco
 
 ## Development
 
-The Rust toolchain comes from `rust-toolchain.toml`. For UI work, run `target/debug/agent-hub` and `pnpm --dir frontend dev`, which reloads on save and forwards API calls to port 8000. The UI is built into the binary, so run `pnpm --dir frontend build` before `cargo build`.
+The Rust toolchain comes from `rust-toolchain.toml` and must be 1.99 or newer (`rustup update stable`). For UI work, run `target/debug/agent-hub` and `pnpm --dir frontend dev`, which reloads on save and forwards API calls to port 8000. The UI is built into the binary, so run `pnpm --dir frontend build` before `cargo build`.
 
 CI runs the same checks:
 
@@ -57,7 +57,7 @@ cargo test --workspace --locked
 
 | File | What it covers |
 |---|---|
-| [docs/PLAN.md](docs/PLAN.md) | Goals, scope and build phases |
+| [docs/PLAN.md](docs/PLAN.md) | Goal, scope and current plan |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, repository and data layout, core components |
 | [docs/RUNTIMES.md](docs/RUNTIMES.md) | Runtimes, providers and the subscription constraints |
 | [docs/RELEASING.md](docs/RELEASING.md) | Publishing the image, release and website |

@@ -1,10 +1,10 @@
 # Agent Hub
 
-Personal, self-hosted, browser-first hub for running named AI agents in parallel. Early stage: one-to-one chat works in the browser (`web` + `frontend`) and the terminal (`agentctl`) with the `opencode` and `claude-code` runtimes, and a main agent manages the others. Sign-in is one password; it ships as a Docker image on GHCR. Groups are postponed.
+Free, open-source product of The SoftPulze: a self-hosted, browser-first hub for running named AI agents in parallel. Beta: one-to-one chat works in the browser (`web` + `frontend`) and the terminal (`agentctl`) with the `opencode` and `claude-code` runtimes, and a main agent manages the others. Sign-in is one password; it ships as a Docker image on GHCR. Groups are postponed.
 
 ## Read first
 
-- docs/PLAN.md: goals, scope, build phases, open questions
+- docs/PLAN.md: goal, scope, current plan
 - docs/ARCHITECTURE.md: stack, layout, core components
 - docs/RUNTIMES.md: runtimes, providers, Claude subscription rule
 - docs/DECISIONS.md: decision log (add a row for every new decision)
@@ -14,10 +14,11 @@ Personal, self-hosted, browser-first hub for running named AI agents in parallel
 
 ## Current focus
 
-Phase 5 in docs/PLAN.md: `claude-code`, sign-in and the Docker image are done; release 0.1.1 is out; the VPS is next.
+The current plan in docs/PLAN.md, phase by phase. Phase 0 (groundwork) is done; next is phase 1, The SoftPulze branding.
 
 ## Working rules
 
 - Keep things simple and well organised; clean separation of concerns.
+- Aim for easy to install, simple to use and easy to maintain, without losing power.
 - `agent-core` must never depend on the web layer.
 - Record decisions in docs/DECISIONS.md and update the relevant doc.

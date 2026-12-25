@@ -39,3 +39,9 @@
 | 35 | 2026-12-13 | Releases start from a button in GitHub Actions and take their version from `Cargo.toml` | The release only appears once the tested image is on GHCR |
 | 36 | 2026-12-13 | The repository is public under the MIT licence | Anyone can use and change it, and the GHCR image can be pulled by everyone |
 | 37 | 2026-12-13 | Landing page and user docs are a VitePress site on GitHub Pages, deployed after each release | Docs stay plain Markdown next to the code and describe the version people can pull; `docs/` is only for development |
+| 38 | 2026-12-22 | Keep SQLite; don't move to PostgreSQL | One user and a small amount of history; one file to back up; the hub and `agentctl` share it without a database server. Revisit only for several users or several hub instances |
+| 39 | 2026-12-22 | Two install paths: Docker (recommended) and Linux downloads with an install script and `agent-hub update` | Docker keeps agents inside a container; downloads make Docker optional for people who don't use it |
+| 40 | 2026-12-22 | Agent Hub is a free, open-source product of The SoftPulze, and every doc, credit file and page says so | One clear owner and a consistent brand across SoftPulze products |
+| 41 | 2026-12-22 | The goal is a tool that is easy to install, simple to use and easy to maintain, with full power | Most similar tools are complex; simplicity is what sets Agent Hub apart |
+| 42 | 2026-12-22 | Stay on Laravel Rust; Agent Hub stays in beta until Laravel Rust has a stable release | The web layer is contained in `crates/web`, and Agent Hub's own maturity matches the framework's |
+| 43 | 2026-12-22 | Require Rust 1.99 or newer (`rust-version` in `Cargo.toml`) | Laravel Rust 0.3 needs it; an older compiler otherwise fails with a long list of errors |
