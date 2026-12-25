@@ -11,6 +11,7 @@ use laravel::http::middleware::{
 use laravel::session::StartSession;
 
 use crate::access::Access;
+use crate::update::{Update, UpdateCheck};
 use crate::{api, guard, password, ui};
 
 /// Where a reverse proxy can be: this machine or a private network such as Docker's.
@@ -36,12 +37,14 @@ pub fn configure(supervisor: Supervisor, domain: Option<String>) -> ApplicationB
         .with_services(|app| {
             app.instance(supervisor);
             app.instance(access);
+            app.instance(UpdateCheck::default());
         })
         .with_routing(|routing, _| {
             routing.api(api::routes).web(ui::routes);
         })
         .with_commands(|commands, _| {
             commands.add::<password::set_password>();
+            commands.add::<Update>();
         })
         .with_middleware(move |middleware, _| {
             if behind_proxy {

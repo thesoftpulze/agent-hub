@@ -40,6 +40,7 @@ fn private(route: &mut Router) {
     route.get("/library/skills/{skill}", library::skill);
     route.get("/activity", system::activity);
     route.get("/system", system::show);
+    route.get("/system/update", system::update);
     route.get("/runtimes", system::runtimes);
     route.get("/updates", updates::stream);
 }

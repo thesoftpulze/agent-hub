@@ -1,6 +1,6 @@
 # Getting started
 
-This runs Agent Hub on your own computer with Docker. It takes a few minutes. To reach it from anywhere, continue with [Put it on a server](./server).
+This runs Agent Hub on your own computer with Docker. It takes a few minutes. To reach it from anywhere, continue with [Put it on a server](./server). Without Docker, see [Install without Docker](./install).
 
 You need Docker with Compose, and an account for at least one runtime: a provider that [opencode](https://opencode.ai) supports, or Claude.
 

@@ -3571,6 +3571,7 @@ name = "web"
 version = "0.1.1"
 dependencies = [
  "agent-core",
+ "clap",
  "laravel-rust",
  "serde",
  "serde_json",

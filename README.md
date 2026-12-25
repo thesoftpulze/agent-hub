@@ -31,6 +31,16 @@ A small, self-hosted hub for running named AI agents side by side, each with its
 
 ## Try it
 
+On Linux, install the latest release with one command, then run `agent-hub`:
+
+```bash
+curl -fsSL https://thesoftpulze.github.io/agent-hub/install.sh | sh
+```
+
+Docker keeps agents inside a container and is the recommended way on a server; see the [documentation](https://thesoftpulze.github.io/agent-hub/). Update an install made with the script with `agent-hub update`.
+
+### From source
+
 Needs at least one agent CLI on your `PATH`, signed in: [opencode](https://opencode.ai) 2.x or [Claude Code](https://code.claude.com). Also needs [rustup](https://rustup.rs), Node.js and [pnpm](https://pnpm.io) to build.
 
 ```bash
@@ -41,8 +51,6 @@ target/debug/agent-hub
 ```
 
 Open <http://localhost:8000>. Set `SERVER_PORT` to use another port. The hub only accepts connections from the same machine; run `target/debug/agent-hub password` if it should also ask for a password.
-
-To run it on a server with Docker, see the [documentation](https://thesoftpulze.github.io/agent-hub/).
 
 The same agents work from the terminal:
 

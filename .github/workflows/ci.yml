@@ -38,3 +38,6 @@ jobs:
 
   image:
     uses: ./.github/workflows/image.yml
+
+  binaries:
+    uses: ./.github/workflows/binaries.yml

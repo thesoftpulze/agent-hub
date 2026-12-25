@@ -60,6 +60,9 @@ export const useSkill = (name: string) =>
 export const useSystem = () =>
   useQuery({ queryKey: ["system"], queryFn: api.system })
 
+export const useUpdateStatus = () =>
+  useQuery({ queryKey: ["update"], queryFn: api.update, staleTime: 3_600_000 })
+
 export const useRuntimes = () =>
   useQuery({
     queryKey: ["runtimes"],

@@ -1,0 +1,62 @@
+name: Binaries
+
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: Keep the archives for the release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { arch: arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCHIVE: agent-hub-linux-${{ matrix.arch }}.tar.gz
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend build
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
+      - run: rustup target add "$TARGET"
+      - run: cargo build --release --locked --target "$TARGET"
+      - name: Pack
+        run: |
+          out="target/$TARGET/release"
+          strip "$out/agent-hub" "$out/agentctl"
+          cp LICENSE README.md "$out/"
+          tar -czf "$ARCHIVE" -C "$out" agent-hub agentctl LICENSE README.md
+      - name: Check the archive
+        run: |
+          mkdir unpacked
+          tar -xzf "$ARCHIVE" -C unpacked
+          unpacked/agent-hub --version | grep --fixed-strings "by The SoftPulze"
+          unpacked/agentctl --version | grep --fixed-strings "by The SoftPulze"
+          ldd unpacked/agent-hub 2>&1 | grep --quiet --extended-regexp "statically linked|not a dynamic executable"
+      - if: inputs.upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error

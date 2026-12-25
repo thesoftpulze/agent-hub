@@ -26,6 +26,7 @@ export default defineConfig({
         text: "Set up",
         items: [
           { text: "Getting started", link: "/guide/getting-started" },
+          { text: "Install without Docker", link: "/guide/install" },
           { text: "Put it on a server", link: "/guide/server" },
           { text: "Update and back up", link: "/guide/maintenance" },
         ],

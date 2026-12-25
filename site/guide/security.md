@@ -16,3 +16,9 @@ Agents can run commands. Treat the password like one for the server itself.
 - A project's own agent settings apply, including hooks. Only use folders you trust as a workspace.
 
 So give the hub keys limited to what your agents need, not your personal ones.
+
+**Without Docker** there is no container at all: agents with a shell can reach everything your user account can. Use a separate user for Agent Hub if you install it that way.
+
+## Update checks
+
+**Settings** asks GitHub for the latest release at most once a day. The request carries nothing about you or your agents. `AGENT_HUB_UPDATE_CHECK=off` turns it off.

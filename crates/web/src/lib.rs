@@ -6,5 +6,6 @@ mod app;
 mod guard;
 mod password;
 mod ui;
+mod update;
 
 pub use app::configure;
