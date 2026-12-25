@@ -62,10 +62,17 @@ jobs:
       - run: |
           docker buildx imagetools create \
             --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+            --annotation "index:org.opencontainers.image.title=Agent Hub" \
+            --annotation "index:org.opencontainers.image.description=Run your own team of AI agents, side by side, on your own server. A free and open-source product of The SoftPulze." \
+            --annotation "index:org.opencontainers.image.vendor=The SoftPulze" \
+            --annotation "index:org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --annotation "index:org.opencontainers.image.licenses=MIT" \
             "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"
       - run: |
+          notes="\`docker pull $IMAGE:$VERSION\`"
+          notes+=$'\n\n'"Agent Hub is a free and open-source product of [The SoftPulze](https://github.com/thesoftpulze)."
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --generate-notes --notes "\`docker pull $IMAGE:$VERSION\`"
+            --generate-notes --notes "$notes"
 
   site:
     needs: publish

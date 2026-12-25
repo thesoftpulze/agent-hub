@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { withBase } from "vitepress"
+import Maker from "./maker.vue"
 import Preview from "./preview.vue"
 
 const repository = "https://github.com/thesoftpulze/agent-hub"
@@ -91,7 +92,8 @@ docker compose exec hub agent-hub password</code></pre>
     </main>
 
     <footer>
-      <span>Agent Hub, MIT licence</span>
+      <Maker />
+      <a :href="`${repository}/blob/main/LICENSE`">MIT licence</a>
       <a :href="`${repository}/releases`">Releases</a>
       <a :href="`${repository}/issues`">Report a problem</a>
     </footer>
@@ -229,6 +231,7 @@ pre {
 footer {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px 26px;
   padding-block: 26px 40px;
   color: var(--quiet);

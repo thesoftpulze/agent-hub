@@ -45,3 +45,4 @@
 | 41 | 2026-12-22 | The goal is a tool that is easy to install, simple to use and easy to maintain, with full power | Most similar tools are complex; simplicity is what sets Agent Hub apart |
 | 42 | 2026-12-22 | Stay on Laravel Rust; Agent Hub stays in beta until Laravel Rust has a stable release | The web layer is contained in `crates/web`, and Agent Hub's own maturity matches the framework's |
 | 43 | 2026-12-22 | Require Rust 1.99 or newer (`rust-version` in `Cargo.toml`) | Laravel Rust 0.3 needs it; an older compiler otherwise fails with a long list of errors |
+| 44 | 2026-12-22 | `agent-hub --version` is answered by Agent Hub itself, not by the web framework | Laravel Rust prints its own name and version there, and offers no way to change it |

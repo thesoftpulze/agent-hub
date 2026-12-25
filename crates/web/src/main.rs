@@ -4,7 +4,13 @@ use std::process::ExitCode;
 use agent_core::{Home, Registry, Result, Store, Supervisor, tool_server};
 
 fn main() -> ExitCode {
-    if std::env::args().nth(1).as_deref() == Some(tool_server::COMMAND) {
+    let first = std::env::args().nth(1);
+    // The web framework would print its own name here.
+    if matches!(first.as_deref(), Some("--version" | "-V")) {
+        println!("Agent Hub {} by The SoftPulze", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
+    if first.as_deref() == Some(tool_server::COMMAND) {
         return match tool_server::relay() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {

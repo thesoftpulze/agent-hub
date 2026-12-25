@@ -1,6 +1,14 @@
 {
   "name": "agent-hub-site",
   "private": true,
+  "description": "Website and user docs of Agent Hub, by The SoftPulze",
+  "author": "The SoftPulze",
+  "license": "MIT",
+  "homepage": "https://thesoftpulze.github.io/agent-hub/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thesoftpulze/agent-hub.git"
+  },
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {

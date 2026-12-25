@@ -8,6 +8,10 @@ edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 publish = false
+authors = ["The SoftPulze"]
+description = "Run your own team of AI agents, side by side, on your own server"
+repository = "https://github.com/thesoftpulze/agent-hub"
+homepage = "https://thesoftpulze.github.io/agent-hub/"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

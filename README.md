@@ -1,4 +1,20 @@
-# Agent Hub
+<p align="center">
+  <img src="frontend/public/favicon.svg" width="88" height="88" alt="Agent Hub logo" />
+</p>
+
+<h1 align="center">Agent Hub</h1>
+
+<p align="center">
+  Run your own team of AI agents, side by side, on your own server.<br />
+  <a href="https://thesoftpulze.github.io/agent-hub/">Website</a> ·
+  <a href="https://thesoftpulze.github.io/agent-hub/guide/getting-started">Docs</a> ·
+  <a href="https://github.com/thesoftpulze/agent-hub/releases">Releases</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/thesoftpulze"><img src="brand/thesoftpulze-mark.svg" width="18" height="18" alt="" /></a>
+  A free and open-source product of <a href="https://github.com/thesoftpulze"><strong>The SoftPulze</strong></a>
+</p>
 
 A small, self-hosted hub for running named AI agents side by side, each with its own role, runtime, provider and model, managed from the browser.
 
@@ -63,6 +79,11 @@ cargo test --workspace --locked
 | [docs/RELEASING.md](docs/RELEASING.md) | Publishing the image, release and website |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
 | [docs/UI.md](docs/UI.md) | Agreed UI: layout, screens and behaviour |
+| [docs/BRAND.md](docs/BRAND.md) | How Agent Hub names and credits The SoftPulze |
+
+## About The SoftPulze
+
+Agent Hub is made and maintained by [The SoftPulze](https://github.com/thesoftpulze), which builds free and open-source tools for developers.
 
 ## Licence
 

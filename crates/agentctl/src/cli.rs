@@ -5,7 +5,7 @@ use clap::{Args, Parser, Subcommand};
 
 /// Manage and chat with Agent Hub agents.
 #[derive(Parser)]
-#[command(version)]
+#[command(version = concat!(env!("CARGO_PKG_VERSION"), " by The SoftPulze"))]
 pub struct Cli {
     /// Data folder [default: ~/.agent-hub]
     #[arg(long, global = true, env = "AGENT_HUB_HOME")]
