@@ -14,7 +14,7 @@ export function useLiveUpdates() {
       for (const queryKey of [keys.agents, ["history"], keys.activity]) {
         void client.invalidateQueries({ queryKey })
       }
-      // Pieces sent while disconnected are gone; the saved reply follows.
+      // Pieces may be missing now, so wait for the saved reply.
       client.setQueriesData<Draft>({ queryKey: ["draft"] }, null)
     }
     source.addEventListener("open", () => {
@@ -42,10 +42,11 @@ export function useLiveUpdates() {
 /** Applies one live update to the cached data. Exported for tests. */
 export function apply(client: QueryClient, update: Update) {
   if (update.type === "delta") {
-    const { agent, turn, text } = update
-    client.setQueryData<Draft>(keys.draft(agent), (draft) =>
-      draft?.turn === turn ? { turn, text: draft.text + text } : { turn, text }
-    )
+    const { agent, turn, text, first } = update
+    client.setQueryData<Draft>(keys.draft(agent), (draft) => {
+      if (first) return { turn, text }
+      return draft?.turn === turn ? { turn, text: draft.text + text } : null
+    })
   } else if (update.type === "entry") {
     if (update.kind !== "user" && update.kind !== "main" && update.kind !== "ask") {
       client.setQueryData<Draft>(keys.draft(update.agent), null)

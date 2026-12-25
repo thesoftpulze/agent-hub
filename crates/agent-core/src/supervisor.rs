@@ -84,6 +84,8 @@ pub enum Update {
         agent: String,
         turn: i64,
         text: String,
+        /// Whether the reply starts here. Someone who missed its start can't show the rest.
+        first: bool,
     },
     /// The main agent created, changed or deleted an agent.
     AgentsChanged,
@@ -462,6 +464,7 @@ impl Shared {
         turn: i64,
         events: &mut EventStream,
     ) -> Result<()> {
+        let mut writing = false;
         while let Some(event) = events.recv().await {
             let content = match event {
                 Event::Session(session) => {
@@ -474,10 +477,14 @@ impl Shared {
                         agent: agent.name.clone(),
                         turn,
                         text,
+                        first: !std::mem::replace(&mut writing, true),
                     });
                     continue;
                 }
-                Event::Text(text) => Content::Agent(text),
+                Event::Text(text) => {
+                    writing = false;
+                    Content::Agent(text)
+                }
                 Event::ToolCall(call) => Content::Tool(call),
                 Event::Done => return self.record(&agent.name, turn, Content::Done),
                 Event::Error(message) => return Err(Error::Turn(message)),
