@@ -59,17 +59,17 @@ describe("live updates", () => {
 
   it("builds a draft from pieces of a reply until the reply is saved", () => {
     const client = new QueryClient()
-    const delta = (turn: number, text: string) =>
-      apply(client, { type: "delta", agent: "sam", turn, text })
+    const delta = (turn: number, text: string, first = false) =>
+      apply(client, { type: "delta", agent: "sam", turn, text, first })
 
-    delta(4, "Hel")
+    delta(4, "Hel", true)
     delta(4, "lo")
     expect(client.getQueryData<Draft>(keys.draft("sam"))).toEqual({
       turn: 4,
       text: "Hello",
     })
 
-    delta(5, "New")
+    delta(5, "New", true)
     expect(client.getQueryData<Draft>(keys.draft("sam"))?.text).toBe("New")
 
     apply(client, {
@@ -82,5 +82,17 @@ describe("live updates", () => {
       body: "New reply",
     })
     expect(client.getQueryData<Draft>(keys.draft("sam"))).toBeNull()
+  })
+
+  it("shows no draft when the start of the reply was missed", () => {
+    const client = new QueryClient()
+    const delta = (text: string, first: boolean) =>
+      apply(client, { type: "delta", agent: "sam", turn: 4, text, first })
+
+    delta("ld, how are you", false)
+    expect(client.getQueryData<Draft>(keys.draft("sam")) ?? null).toBeNull()
+
+    delta("Next reply", true)
+    expect(client.getQueryData<Draft>(keys.draft("sam"))?.text).toBe("Next reply")
   })
 })

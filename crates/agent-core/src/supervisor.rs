@@ -84,6 +84,8 @@ pub enum Update {
         agent: String,
         turn: i64,
         text: String,
+        /// Whether the reply starts here. Someone who missed its start can't show the rest.
+        first: bool,
     },
     /// The main agent created, changed or deleted an agent.
     AgentsChanged,
@@ -204,13 +206,19 @@ impl Supervisor {
         Ok(turn)
     }
 
-    /// Stops the current turn. Queued messages still run.
-    pub fn cancel(&self, agent: &str) {
+    /// Stops the current turn. Queued messages still run. A turn that another process runs
+    /// can only be stopped there.
+    pub fn cancel(&self, agent: &str) -> Result<()> {
         if let Some(worker) = self.shared.workers().get(agent)
             && let Some(current) = &worker.current
         {
             current.notify_one();
+            return Ok(());
         }
+        if self.status(agent) == Status::Busy {
+            return Err(Error::BusyElsewhere(agent.to_owned()));
+        }
+        Ok(())
     }
 
     /// Stops the current turn, drops queued messages and refuses new ones.
@@ -462,6 +470,7 @@ impl Shared {
         turn: i64,
         events: &mut EventStream,
     ) -> Result<()> {
+        let mut writing = false;
         while let Some(event) = events.recv().await {
             let content = match event {
                 Event::Session(session) => {
@@ -474,10 +483,14 @@ impl Shared {
                         agent: agent.name.clone(),
                         turn,
                         text,
+                        first: !std::mem::replace(&mut writing, true),
                     });
                     continue;
                 }
-                Event::Text(text) => Content::Agent(text),
+                Event::Text(text) => {
+                    writing = false;
+                    Content::Agent(text)
+                }
                 Event::ToolCall(call) => Content::Tool(call),
                 Event::Done => return self.record(&agent.name, turn, Content::Done),
                 Event::Error(message) => return Err(Error::Turn(message)),
