@@ -3,7 +3,7 @@ import { PlusIcon, SearchIcon } from "lucide-react"
 import { Link, NavLink } from "react-router"
 import { Avatar } from "@/agents/avatar"
 import { Button } from "@/components/ui/button"
-import { mainAgent, type Agent, type Entry } from "@/lib/api"
+import { isWorking, mainAgent, type Agent, type Entry } from "@/lib/api"
 import { isEnding, toolLabel } from "@/lib/format"
 import { useActivity, useAgents, useBrokenAgents } from "@/lib/queries"
 
@@ -103,9 +103,11 @@ function PageLink({ to, children }: { to: string; children: ReactNode }) {
 
 /** What the agent is doing now, or its role when it is idle. */
 function currentLine(agent: Agent, activity: Entry[] = []) {
-  if (agent.status !== "busy") return agent.role
+  if (!isWorking(agent.status)) return agent.role
   const entries = activity.filter((entry) => entry.agent === agent.name)
-  if (isWaiting(entries)) return "Waiting for your answer"
+  if (isWaiting(entries)) {
+    return agent.status === "busy" ? "Waiting for your answer" : "Waiting in a terminal"
+  }
   const latest = entries.find(({ kind }) => kind !== "user" && kind !== "main")
   return latest?.kind === "tool" ? toolLabel(latest.body) : "Working…"
 }

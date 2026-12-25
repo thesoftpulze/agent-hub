@@ -5,7 +5,7 @@ import { Markdown } from "@/chat/markdown"
 import { Question, type QuestionState } from "@/chat/question"
 import { ToolLine } from "@/chat/tool-line"
 import { groupTurns, type Turn } from "@/chat/turns"
-import type { Agent, Draft, Entry } from "@/lib/api"
+import { isWorking, type Agent, type Draft, type Entry } from "@/lib/api"
 import { formatTime, isShownElsewhere } from "@/lib/format"
 
 export function Thread({
@@ -17,7 +17,7 @@ export function Thread({
   entries: Entry[]
   draft?: Draft
 }) {
-  return groupTurns(entries, agent.status === "busy").map((turn) => (
+  return groupTurns(entries, isWorking(agent.status)).map((turn) => (
     <TurnView
       key={turn.id}
       turn={turn}
@@ -33,9 +33,10 @@ function TurnView({ turn, agent, draft }: { turn: Turn; agent: Agent; draft: str
   const answerTo = (ask: number): QuestionState => {
     const answer = replies.find((entry) => entry.kind === "answer" && entry.body.ask === ask)
     if (answer?.kind === "answer") return answer.body.approved ? "confirmed" : "declined"
-    return state === "running" ? "waiting" : "unanswered"
+    if (state !== "running") return "unanswered"
+    return agent.status === "elsewhere" ? "elsewhere" : "waiting"
   }
-  const waiting = replies.some(({ kind, id }) => kind === "ask" && answerTo(id) === "waiting")
+  const waiting = replies.some(({ kind, id }) => kind === "ask" && ["waiting", "elsewhere"].includes(answerTo(id)))
   return (
     <>
       {message && (

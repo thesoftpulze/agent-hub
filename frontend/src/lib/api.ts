@@ -1,4 +1,8 @@
-export type Status = "idle" | "busy" | "error" | "stopped"
+/** `elsewhere`: working on a turn that was started in a terminal. */
+export type Status = "idle" | "busy" | "elsewhere" | "error" | "stopped"
+
+export const isWorking = (status: Status) =>
+  status === "busy" || status === "elsewhere"
 
 export const colors = ["sky", "coral", "lilac", "moss", "rose", "mint"] as const
 export type Color = (typeof colors)[number]

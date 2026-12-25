@@ -364,8 +364,8 @@ async fn an_agent_busy_in_another_process_shows_as_busy_until_it_stops() {
 
     let other = hub.supervisor();
     other.send("sam", "hang").unwrap();
-    wait_for_status(&mut updates, Status::Busy).await;
-    assert_eq!(watcher.status("sam"), Status::Busy);
+    wait_for_status(&mut updates, Status::Elsewhere).await;
+    assert_eq!(watcher.status("sam"), Status::Elsewhere);
     assert!(matches!(
         watcher.cancel("sam"),
         Err(Error::BusyElsewhere(_))

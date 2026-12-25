@@ -28,6 +28,18 @@ describe("Thread", () => {
     expect(screen.getByText("Working…")).toBeTruthy()
   })
 
+  it("leaves a question asked in a terminal to that terminal", () => {
+    const ask = {
+      ...asked,
+      id: 2,
+      kind: "ask",
+      body: { text: "Delete qa?", detail: null },
+    } as Entry
+    renderPage(<Thread agent={{ ...sam, status: "elsewhere" }} entries={[asked, ask]} />)
+    expect(screen.queryByRole("button")).toBeNull()
+    expect(screen.getByText(/Answer this in the terminal/)).toBeTruthy()
+  })
+
   it("ignores a draft from another turn", () => {
     renderPage(
       <Thread agent={sam} entries={[asked]} draft={{ turn: 2, text: "old" }} />
