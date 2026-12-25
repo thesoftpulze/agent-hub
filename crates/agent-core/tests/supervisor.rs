@@ -201,7 +201,7 @@ async fn cancel_stops_only_the_current_turn() {
     let mut updates = supervisor.subscribe();
     let hanging = supervisor.send("sam", "hang").unwrap();
     let queued = supervisor.send("sam", "next").unwrap();
-    supervisor.cancel("sam");
+    supervisor.cancel("sam").unwrap();
     wait_for_end(&mut updates, hanging).await;
     wait_for_end(&mut updates, queued).await;
 
@@ -261,7 +261,7 @@ async fn separate_processes_take_turns_on_one_agent() {
             .is_err()
     );
 
-    first.cancel("sam");
+    first.cancel("sam").unwrap();
     wait_for_end(&mut first_updates, hanging).await;
     wait_for_end(&mut second_updates, waiting).await;
 }
@@ -366,10 +366,15 @@ async fn an_agent_busy_in_another_process_shows_as_busy_until_it_stops() {
     other.send("sam", "hang").unwrap();
     wait_for_status(&mut updates, Status::Busy).await;
     assert_eq!(watcher.status("sam"), Status::Busy);
+    assert!(matches!(
+        watcher.cancel("sam"),
+        Err(Error::BusyElsewhere(_))
+    ));
 
-    other.cancel("sam");
+    other.cancel("sam").unwrap();
     wait_for_status(&mut updates, Status::Idle).await;
     assert_eq!(watcher.status("sam"), Status::Idle);
+    watcher.cancel("sam").unwrap();
 }
 
 #[tokio::test]

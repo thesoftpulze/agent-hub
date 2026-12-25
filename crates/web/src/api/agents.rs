@@ -160,9 +160,9 @@ pub async fn send(
     Ok(Json(Sent { turn }))
 }
 
-pub async fn cancel(hub: Hub, Params(name): Params<String>) -> NoContent {
-    hub.cancel(&name);
-    NoContent
+pub async fn cancel(hub: Hub, Params(name): Params<String>) -> laravel::Result<NoContent> {
+    hub.cancel(&name).map_err(shown)?;
+    Ok(NoContent)
 }
 
 pub async fn restart(hub: Hub, Params(name): Params<String>) -> laravel::Result<NoContent> {

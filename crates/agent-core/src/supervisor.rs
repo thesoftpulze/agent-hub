@@ -206,13 +206,19 @@ impl Supervisor {
         Ok(turn)
     }
 
-    /// Stops the current turn. Queued messages still run.
-    pub fn cancel(&self, agent: &str) {
+    /// Stops the current turn. Queued messages still run. A turn that another process runs
+    /// can only be stopped there.
+    pub fn cancel(&self, agent: &str) -> Result<()> {
         if let Some(worker) = self.shared.workers().get(agent)
             && let Some(current) = &worker.current
         {
             current.notify_one();
+            return Ok(());
         }
+        if self.status(agent) == Status::Busy {
+            return Err(Error::BusyElsewhere(agent.to_owned()));
+        }
+        Ok(())
     }
 
     /// Stops the current turn, drops queued messages and refuses new ones.

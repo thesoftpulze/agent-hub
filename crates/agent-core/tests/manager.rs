@@ -300,7 +300,7 @@ async fn stopping_the_turn_withdraws_its_question() {
     let mut hub = Hub::new().await;
     hub.start("delete_agent", json!({ "name": "sam" })).await;
     let (id, _) = hub.question().await;
-    hub.supervisor.cancel(MAIN);
+    hub.supervisor.cancel(MAIN).unwrap();
     while !matches!(hub.updates.recv().await, Ok(Update::TurnEnded { turn, .. }) if turn == hub.turn)
     {
     }

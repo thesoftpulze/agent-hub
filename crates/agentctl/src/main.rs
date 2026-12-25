@@ -193,7 +193,7 @@ async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Resul
             update = updates.recv() => update?,
             result = tokio::signal::ctrl_c() => {
                 result?;
-                supervisor.cancel(name);
+                supervisor.cancel(name)?;
                 continue;
             }
         };
