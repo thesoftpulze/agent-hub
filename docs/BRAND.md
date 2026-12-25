@@ -36,5 +36,6 @@ Copies of The SoftPulze mark live in `site/public/brand/` and `frontend/public/b
 | Website | Footer of the landing page and of every docs page, `author` and `og:site_name` |
 | App | Settings → About, and under the sign-in form |
 | `agent-hub --version`, `agentctl --version` | The version line |
+| CONTRIBUTING.md, SECURITY.md, issue forms | The project named as The SoftPulze's |
 
 New docs pages, packages or release channels add the credit in the same way.

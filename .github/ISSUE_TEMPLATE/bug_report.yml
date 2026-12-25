@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Agent Hub doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Agent Hub is a free, open-source product of The SoftPulze.
+        For a security problem, don't use this form: follow SECURITY.md instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Create an agent on opencode with model …
+        2. Send …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `agent-hub --version`
+      placeholder: Agent Hub 0.1.1 by The SoftPulze
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you run it
+      options:
+        - Docker
+        - Install script or download
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Runtime
+      multiple: true
+      options:
+        - opencode
+        - Claude Code
+        - Not related to a runtime
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: For Docker, `docker compose logs hub`. Remove any keys or private paths first.
+      render: text

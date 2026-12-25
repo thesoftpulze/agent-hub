@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://thesoftpulze.github.io/agent-hub/
+    about: Setup guides, runtimes, the main agent and troubleshooting.
+  - name: Report a security problem
+    url: https://github.com/thesoftpulze/agent-hub/security/advisories/new
+    about: Report it privately instead of in a public issue.

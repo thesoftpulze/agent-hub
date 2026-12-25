@@ -42,6 +42,7 @@ export default defineConfig({
         ],
       },
       { text: "Security", link: "/guide/security" },
+      { text: "Contributing", link: "/guide/contributing" },
     ],
     socialLinks: [{ icon: "github", link: repository }],
     editLink: {
