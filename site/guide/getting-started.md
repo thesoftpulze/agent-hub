@@ -44,6 +44,8 @@ docker compose exec hub claude auth login
 
 ## 4. Create an agent
 
-Open <http://localhost:8000> and sign in. Choose **New agent**, give it a name, a role and a model, and send it a message.
+Open <http://localhost:8000> and sign in. Until you have an agent, the first page shows which runtimes are ready and the command for anything still missing, with a button to copy it.
+
+Choose **New agent**, give it a name, a role and a model, and send it a message.
 
 Next: [how agents work](./agents), or let [the main agent](./main-agent) create them for you.

@@ -19,7 +19,13 @@ pub async fn show(hub: Inject<Supervisor>) -> Json<Value> {
     Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "home": hub.registry().home().root(),
+        "docker": in_docker(),
     }))
+}
+
+/// Whether the hub runs in a container, so the UI can show commands that work there.
+fn in_docker() -> bool {
+    std::path::Path::new("/.dockerenv").exists()
 }
 
 pub async fn runtimes(hub: Inject<Supervisor>) -> Json<Vec<Runtime>> {
