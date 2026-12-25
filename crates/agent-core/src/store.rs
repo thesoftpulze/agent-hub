@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::{Home, Result, RuntimeKind, fs};
+use crate::{Home, Result, RuntimeKind};
 
 const SCHEMA: &str = "
     CREATE TABLE entries (
@@ -94,9 +94,7 @@ pub struct Answer {
 impl Store {
     pub fn open(home: &Home) -> Result<Self> {
         let path = home.database_file();
-        if let Some(dir) = path.parent() {
-            fs::create_dir_all(dir)?;
-        }
+        home.create()?;
         Ok(Self {
             connection: Mutex::new(connect(&path)?),
         })
@@ -169,14 +167,22 @@ impl Store {
         }))
     }
 
-    pub(crate) fn start_turn(&self, agent: &str, message: &Content) -> Result<Entry> {
+    /// Saves the message once `claim` has succeeded for its turn, so other processes never
+    /// see an unclaimed one.
+    pub(crate) fn start_turn<T>(
+        &self,
+        agent: &str,
+        message: &Content,
+        claim: impl FnOnce(i64) -> Result<T>,
+    ) -> Result<(Entry, T)> {
         let mut connection = self.connection();
         let transaction = connection.transaction()?;
         let id = insert(&transaction, agent, None, message)?;
         transaction.execute("UPDATE entries SET turn = id WHERE id = ?1", [id])?;
         let entry = find_entry(&transaction, id)?;
+        let claim = claim(id)?;
         transaction.commit()?;
-        Ok(entry)
+        Ok((entry, claim))
     }
 
     pub(crate) fn add(&self, agent: &str, turn: i64, content: &Content) -> Result<Entry> {

@@ -27,6 +27,7 @@ case "$message" in
     reply '{"type":"text","text":"Hello"}'
     line '"type":"result","is_error":false,"result":"Hello"'
     exit ;;
+  background) sleep 5 & ;;
   hang)
     sleep 60 & child=$!
     trap 'sleep 0.3; kill $child; echo stopped > stopped; exit 143' TERM

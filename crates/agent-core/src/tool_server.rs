@@ -26,6 +26,24 @@ pub const COMMAND: &str = "hub-tools";
 /// Tells [`relay`] where the socket is.
 pub const SOCKET_VARIABLE: &str = "AGENT_HUB_SOCKET";
 
+/// The program to start for [`relay`].
+pub(crate) fn program() -> Result<PathBuf> {
+    let program = std::env::current_exe().map_err(Error::io(Path::new("current program")))?;
+    Ok(installed(program))
+}
+
+/// Linux adds this to the path of a program that was replaced by an update while running.
+fn installed(program: PathBuf) -> PathBuf {
+    let replaced = program
+        .to_str()
+        .and_then(|path| path.strip_suffix(" (deleted)"))
+        .map(PathBuf::from);
+    match replaced {
+        Some(path) if !program.exists() => path,
+        _ => program,
+    }
+}
+
 /// Lives as long as one turn. Its folder is only accessible to the current user.
 pub(crate) struct ToolServer {
     listener: UnixListener,
@@ -132,4 +150,21 @@ pub fn relay() -> io::Result<()> {
     });
     io::copy(&mut stream, &mut io::stdout())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_updated_program_is_found_at_its_old_place() {
+        assert_eq!(
+            installed("/opt/agent-hub (deleted)".into()),
+            PathBuf::from("/opt/agent-hub")
+        );
+        assert_eq!(
+            installed("/opt/agent-hub".into()),
+            PathBuf::from("/opt/agent-hub")
+        );
+    }
 }

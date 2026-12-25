@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::{Error, Result};
+use crate::{Error, Result, fs};
 
 /// The Agent Hub data folder, `~/.agent-hub` by default.
 #[derive(Debug, Clone)]
@@ -30,6 +30,11 @@ impl Home {
         &self.root
     }
 
+    /// Creates the data folder. It holds chats and keys, so only this user may open it.
+    pub(crate) fn create(&self) -> Result<()> {
+        fs::create_private_dir(&self.root)
+    }
+
     pub fn agents_dir(&self) -> PathBuf {
         self.root.join("agents")
     }
@@ -52,6 +57,11 @@ impl Home {
 
     pub fn lock_file(&self, agent: &str) -> PathBuf {
         self.agent_dir(agent).join("lock")
+    }
+
+    /// Locked while the turn is waiting or running, by the process that will finish it.
+    pub(crate) fn turn_file(&self, agent: &str, turn: i64) -> PathBuf {
+        self.agent_dir(agent).join("turns").join(turn.to_string())
     }
 
     pub fn database_file(&self) -> PathBuf {
