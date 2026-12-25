@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { QueryClient } from "@tanstack/react-query"
-import type { Agent, Entry } from "@/lib/api"
+import type { Agent, Draft, Entry } from "@/lib/api"
 import { apply } from "@/lib/live-updates"
 import { keys } from "@/lib/queries"
 
@@ -55,5 +55,44 @@ describe("live updates", () => {
     apply(client, { type: "agents_changed" })
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.agents })
+  })
+
+  it("builds a draft from pieces of a reply until the reply is saved", () => {
+    const client = new QueryClient()
+    const delta = (turn: number, text: string, first = false) =>
+      apply(client, { type: "delta", agent: "sam", turn, text, first })
+
+    delta(4, "Hel", true)
+    delta(4, "lo")
+    expect(client.getQueryData<Draft>(keys.draft("sam"))).toEqual({
+      turn: 4,
+      text: "Hello",
+    })
+
+    delta(5, "New", true)
+    expect(client.getQueryData<Draft>(keys.draft("sam"))?.text).toBe("New")
+
+    apply(client, {
+      type: "entry",
+      id: 9,
+      agent: "sam",
+      turn: 5,
+      created_at: 0,
+      kind: "agent",
+      body: "New reply",
+    })
+    expect(client.getQueryData<Draft>(keys.draft("sam"))).toBeNull()
+  })
+
+  it("shows no draft when the start of the reply was missed", () => {
+    const client = new QueryClient()
+    const delta = (text: string, first: boolean) =>
+      apply(client, { type: "delta", agent: "sam", turn: 4, text, first })
+
+    delta("ld, how are you", false)
+    expect(client.getQueryData<Draft>(keys.draft("sam")) ?? null).toBeNull()
+
+    delta("Next reply", true)
+    expect(client.getQueryData<Draft>(keys.draft("sam"))?.text).toBe("Next reply")
   })
 })

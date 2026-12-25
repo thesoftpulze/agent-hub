@@ -83,7 +83,7 @@ trait Runtime {
     fn configure(&self, home: &Home, agent: &Agent) -> Result<()>;
     fn send(&self, home: &Home, agent: &Agent, message: &str, session: Option<&str>,
             tools: Option<&Path>)   // socket with the main agent's tools
-        -> Result<EventStream>;   // session id, text, tool calls, then done or error
+        -> Result<EventStream>;   // session id, pieces of text, text, tool calls, then done or error
     fn info(&self, home: &Home) -> InfoFuture;   // logged-in providers and models
 }
 ```
@@ -94,7 +94,7 @@ Implementations: `opencode`, `claude-code`, later `codex`. Both start one CLI pr
 - A lock file per agent keeps that order across processes, for example the hub and `agentctl`.
 - Tracks status: `idle`, `busy`, `error` (last turn failed, still accepts messages), `stopped`. Status is kept in memory, so a restart clears it.
 - Cancel ends the current turn; stop also drops queued messages and refuses new ones until started again.
-- A turn runs to its end even if nobody is watching. Watchers subscribe to live updates, which carry the same entries that are saved to history.
+- A turn runs to its end even if nobody is watching. Watchers subscribe to live updates, which carry the same entries that are saved to history, plus pieces of a reply while it is written. Those pieces are never saved: the finished reply replaces them.
 
 ### Store
 - History is a list of entries grouped by turn: user message, agent text, tool calls, the main agent's questions and changes, then done, error or stopped.

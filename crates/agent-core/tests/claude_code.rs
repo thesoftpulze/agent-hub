@@ -78,6 +78,7 @@ async fn a_turn_streams_session_tools_and_text_then_done() {
     };
     assert!(text.starts_with("hi|no key|--print"), "{text}");
     assert!(text.contains("--model haiku"), "{text}");
+    assert!(text.contains("--include-partial-messages"), "{text}");
     assert!(text.contains("--setting-sources project"), "{text}");
     assert!(text.ends_with("--resume ses_0"), "{text}");
     assert_eq!(
@@ -98,6 +99,24 @@ async fn a_turn_streams_session_tools_and_text_then_done() {
                 diff: Some("@@ -1,1 +1,1 @@\n-pear\n+mango".into()),
                 error: None,
             }),
+            Event::Done,
+        ]
+    );
+}
+
+#[tokio::test]
+async fn replies_arrive_in_pieces_before_the_whole_text() {
+    let hub = Hub::new();
+    let agent = hub.agent("sam");
+    hub.create(&agent);
+    let events = collect(hub.send(&agent, "stream", None)).await;
+    assert_eq!(
+        events,
+        [
+            Event::TextDelta("Hel".into()),
+            Event::TextDelta("lo".into()),
+            Event::Session("ses_1".into()),
+            Event::Text("Hello".into()),
             Event::Done,
         ]
     );

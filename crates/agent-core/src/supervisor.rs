@@ -72,6 +72,15 @@ pub enum Update {
         agent: String,
         turn: i64,
     },
+    /// Part of a reply while it is being written. It is not saved; the reply's own entry
+    /// replaces it.
+    Delta {
+        agent: String,
+        turn: i64,
+        text: String,
+        /// Whether the reply starts here. Someone who missed its start can't show the rest.
+        first: bool,
+    },
     /// The main agent created, changed or deleted an agent.
     AgentsChanged,
 }
@@ -390,6 +399,7 @@ impl Shared {
         turn: i64,
         events: &mut EventStream,
     ) -> Result<()> {
+        let mut writing = false;
         while let Some(event) = events.recv().await {
             let content = match event {
                 Event::Session(session) => {
@@ -397,7 +407,19 @@ impl Shared {
                         .set_session(&agent.name, agent.runtime, &session)?;
                     continue;
                 }
-                Event::Text(text) => Content::Agent(text),
+                Event::TextDelta(text) => {
+                    self.publish(Update::Delta {
+                        agent: agent.name.clone(),
+                        turn,
+                        text,
+                        first: !std::mem::replace(&mut writing, true),
+                    });
+                    continue;
+                }
+                Event::Text(text) => {
+                    writing = false;
+                    Content::Agent(text)
+                }
                 Event::ToolCall(call) => Content::Tool(call),
                 Event::Done => return self.record(&agent.name, turn, Content::Done),
                 Event::Error(message) => return Err(Error::Turn(message)),

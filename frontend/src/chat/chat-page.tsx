@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Notice, PageBody, PageHeader } from "@/layout/page"
 import { panelClass } from "@/layout/shell"
 import type { AgentDetails } from "@/lib/api"
-import { useAgent, useAgents, useHistory } from "@/lib/queries"
+import { useAgent, useAgents, useDraft, useHistory } from "@/lib/queries"
 import { useMediaQuery } from "@/lib/use-media-query"
 
 const pageSize = 200
@@ -39,6 +39,7 @@ function Chat({ agent }: { agent: AgentDetails }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [limit, setLimit] = useState(pageSize)
   const history = useHistory(agent.name, limit)
+  const draft = useDraft(agent.name)
   const { scroller, content, onScroll, scrollToBottom } = useStickToBottom()
   const open = wide ? panelOpen : drawerOpen
   const setOpen = wide ? setPanelOpen : setDrawerOpen
@@ -66,7 +67,9 @@ function Chat({ agent }: { agent: AgentDetails }) {
               </Button>
             )}
             {history.data?.length === 0 && <Notice>No messages yet. Send one to start.</Notice>}
-            {history.data && <Thread agent={agent} entries={history.data} />}
+            {history.data && (
+              <Thread agent={agent} entries={history.data} draft={draft.data} />
+            )}
           </div>
         </div>
         <Composer agent={agent} onSent={scrollToBottom} />

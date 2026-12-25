@@ -4,13 +4,14 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { api, type Access, type AgentInput } from "@/lib/api"
+import { api, type Access, type AgentInput, type Draft } from "@/lib/api"
 
 export const keys = {
   session: ["session"],
   agents: ["agents"],
   agent: (name: string) => ["agents", name],
   history: (name: string) => ["history", name],
+  draft: (name: string) => ["draft", name],
   activity: ["activity"],
 }
 
@@ -56,6 +57,16 @@ export const useLibrary = () =>
 
 export const useSkill = (name: string) =>
   useQuery({ queryKey: ["skill", name], queryFn: () => api.skill(name) })
+
+/** Filled by live updates only; never fetched. */
+export const useDraft = (name: string) =>
+  useQuery<Draft>({
+    queryKey: keys.draft(name),
+    queryFn: () => null,
+    initialData: null,
+    staleTime: Infinity,
+    enabled: false,
+  })
 
 export const useSystem = () =>
   useQuery({ queryKey: ["system"], queryFn: api.system })

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use agent_core::runtime::{OpenCode, Runtime};
+use agent_core::runtime::{ClaudeCode, OpenCode, Runtime};
 use agent_core::store::{Content, Entry};
 use agent_core::supervisor::{Status, Update};
 use agent_core::{Agent, Color, Error, Home, Registry, RuntimeKind, Store, Supervisor};
@@ -8,9 +8,13 @@ use tempfile::TempDir;
 use tokio::sync::broadcast::Receiver;
 
 const FAKE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fake-opencode");
+const FAKE_CLAUDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fake-claude");
 
-fn fake_runtime(_: RuntimeKind) -> Box<dyn Runtime> {
-    Box::new(OpenCode::new(FAKE))
+fn fake_runtime(kind: RuntimeKind) -> Box<dyn Runtime> {
+    match kind {
+        RuntimeKind::OpenCode => Box::new(OpenCode::new(FAKE)),
+        RuntimeKind::ClaudeCode => Box::new(ClaudeCode::new(FAKE_CLAUDE)),
+    }
 }
 
 struct Hub {
@@ -278,4 +282,52 @@ async fn delete_stops_the_agent_and_forgets_it() {
     assert_eq!(supervisor.store().history("sam", 100).unwrap(), []);
     let contents = run(&supervisor, "sam", "hello").await;
     assert!(!reply(&contents).contains("--session"));
+}
+
+#[tokio::test]
+async fn pieces_of_a_reply_are_shown_live_but_only_the_reply_is_saved() {
+    let hub = Hub::new(&[]);
+    hub.registry()
+        .create(&Agent {
+            name: "cleo".into(),
+            role: "Dev".into(),
+            color: Color::Sky,
+            runtime: RuntimeKind::ClaudeCode,
+            provider: "claude".into(),
+            model: "haiku".into(),
+            workspace: None,
+            skills: [].into(),
+            mcp: [].into(),
+        })
+        .unwrap();
+    let supervisor = hub.supervisor();
+    let mut updates = supervisor.subscribe();
+    let turn = supervisor.send("cleo", "stream").unwrap();
+
+    let mut pieces = Vec::new();
+    loop {
+        match next(&mut updates).await {
+            Update::Delta {
+                agent,
+                turn: of,
+                text,
+                first,
+            } => {
+                assert_eq!((agent.as_str(), of), ("cleo", turn));
+                pieces.push((text, first));
+            }
+            Update::TurnEnded { turn: ended, .. } if ended == turn => break,
+            _ => {}
+        }
+    }
+    assert_eq!(pieces, [("Hel".into(), true), ("lo".into(), false)]);
+    let saved = turn_contents(&supervisor.store().history("cleo", 100).unwrap(), turn);
+    assert_eq!(
+        saved,
+        [
+            Content::User("stream".into()),
+            Content::Agent("Hello".into()),
+            Content::Done
+        ]
+    );
 }

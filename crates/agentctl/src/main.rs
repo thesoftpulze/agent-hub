@@ -186,6 +186,8 @@ async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Resul
     let mut updates = supervisor.subscribe();
     let turn = supervisor.send(name, message)?;
     let mut failure = None;
+    // Whether the reply being written has already been shown piece by piece.
+    let mut typed = false;
     loop {
         let update = tokio::select! {
             update = updates.recv() => update?,
@@ -196,20 +198,37 @@ async fn chat(registry: Registry, name: &str, message: &str, new: bool) -> Resul
             }
         };
         match update {
-            Update::Entry(entry) if entry.turn == turn => match entry.content {
-                Content::Error(error) => failure = Some(error),
-                Content::Stopped => failure = Some("stopped".to_owned()),
-                Content::User(_) | Content::Main(_) => {}
-                Content::Ask(ask) => {
-                    print_ask(&ask);
-                    let supervisor = supervisor.clone();
-                    // A separate thread, so Ctrl-C still stops the turn.
-                    std::thread::spawn(move || {
-                        let _ = supervisor.answer(entry.id, read_yes());
-                    });
+            Update::Entry(entry) if entry.turn == turn => {
+                let was_typed = std::mem::take(&mut typed);
+                if was_typed {
+                    println!();
                 }
-                _ => print_entry(&entry),
-            },
+                match entry.content {
+                    Content::Error(error) => failure = Some(error),
+                    Content::Stopped => failure = Some("stopped".to_owned()),
+                    Content::User(_) | Content::Main(_) => {}
+                    Content::Agent(_) if was_typed => {}
+                    Content::Ask(ask) => {
+                        print_ask(&ask);
+                        let supervisor = supervisor.clone();
+                        // A separate thread, so Ctrl-C still stops the turn.
+                        std::thread::spawn(move || {
+                            let _ = supervisor.answer(entry.id, read_yes());
+                        });
+                    }
+                    _ => print_entry(&entry),
+                }
+            }
+            Update::Delta {
+                agent,
+                turn: of,
+                text,
+                ..
+            } if agent == name && of == turn => {
+                typed = true;
+                print!("{text}");
+                io::stdout().flush()?;
+            }
             Update::TurnEnded { turn: ended, .. } if ended == turn => break,
             _ => {}
         }
