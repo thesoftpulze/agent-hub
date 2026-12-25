@@ -43,3 +43,43 @@ The file contains your runtime sign-ins and keys. Store it somewhere safe.
 :::
 
 `docker compose down --volumes` deletes everything in the volume.
+
+## Restore
+
+This replaces everything in the hub with the backup. On a new server, first follow [Getting started](./getting-started) until the hub runs. Then put `agent-hub-backup.tar.gz` next to `compose.yaml` and stop the hub:
+
+```bash
+docker compose stop hub
+```
+
+Empty the volume:
+
+```bash
+docker compose run --rm --no-deps -T hub find /home/node -mindepth 1 -delete
+```
+
+Unpack the backup and start the hub:
+
+```bash
+docker compose run --rm --no-deps -T hub tar -xz -C /home/node < agent-hub-backup.tar.gz
+```
+
+```bash
+docker compose start hub
+```
+
+## Without Docker
+
+Your data is in `~/.agent-hub`. Stop the hub, then save the folder:
+
+```bash
+tar -cz -C ~ .agent-hub > agent-hub-backup.tar.gz
+```
+
+To restore it, stop the hub, move the current `~/.agent-hub` away and unpack the backup:
+
+```bash
+tar -xz -C ~ < agent-hub-backup.tar.gz
+```
+
+Runtime sign-ins and projects in other folders are not in this backup.

@@ -38,7 +38,56 @@ agent-hub
 
 Open <http://localhost:8000>. The first page shows which runtimes are ready and what is still missing. Set `SERVER_PORT` to use another port.
 
-The hub only accepts connections from this machine. To reach it from elsewhere, set a password with `agent-hub password` and follow [Put it on a server](./server), using your own way to keep it running instead of Docker Compose.
+The hub only accepts connections from this machine.
+
+## 4. Keep it running
+
+`agent-hub` stops when you close its terminal. To start it with the machine, on a system with systemd, create `~/.config/systemd/user/agent-hub.service`:
+
+```ini
+[Unit]
+Description=Agent Hub
+
+[Service]
+ExecStart=%h/.local/bin/agent-hub
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=SERVER_SHUTDOWN_TIMEOUT=5
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+`PATH` must include the folders of `opencode` and `claude`; `which opencode claude` shows them. Then start it, and let it run while you're signed out:
+
+```bash
+systemctl --user enable --now agent-hub
+```
+
+```bash
+loginctl enable-linger
+```
+
+`journalctl --user -u agent-hub` shows its messages.
+
+## 5. Reach it from elsewhere
+
+1. Set a password: `agent-hub password`.
+2. Add your domain to the `[Service]` part of the file above, without `https://`:
+
+   ```ini
+   Environment=AGENT_HUB_DOMAIN=hub.example.com
+   ```
+
+3. Load the change and restart:
+
+   ```bash
+   systemctl --user daemon-reload && systemctl --user restart agent-hub
+   ```
+
+4. Put a reverse proxy with HTTPS in front, as in [Add the proxy](./server#add-the-proxy).
+
+The hub then answers on that domain only.
 
 ## Update
 
@@ -46,6 +95,6 @@ The hub only accepts connections from this machine. To reach it from elsewhere, 
 agent-hub update
 ```
 
-It downloads the latest release, checks it and replaces both programs. Restart the hub afterwards. `agent-hub update --check` only says whether a newer release exists.
+It downloads the latest release, checks it and replaces both programs. Restart the hub afterwards, with `systemctl --user restart agent-hub` if you set it up as above. `agent-hub update --check` only says whether a newer release exists.
 
 **Settings** also shows when a new release is out. It asks GitHub at most once a day and sends nothing about you or your agents. To turn that off, start the hub with `AGENT_HUB_UPDATE_CHECK=off`.

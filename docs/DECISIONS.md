@@ -57,3 +57,4 @@
 | 53 | 2026-12-25 | The data folder is only open to the user running Agent Hub, and is tightened at every start | It holds chats and keys, which other users of the same machine could read |
 | 54 | 2026-12-25 | A broken agent or MCP file is reported next to the ones that work | One typo used to hide every agent |
 | 55 | 2026-12-25 | An agent working in a terminal has its own status, without Stop or Confirm in the browser | Only the process that runs a turn can stop it or take an answer, so those buttons could only fail |
+| 56 | 2026-12-25 | The website uses a newer Vite than VitePress 1 asks for | Vite 5 gets no more security fixes, and VitePress 2 is not stable yet |
