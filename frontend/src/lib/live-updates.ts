@@ -11,7 +11,7 @@ export function useLiveUpdates() {
   useEffect(() => {
     const source = new EventSource("/api/updates")
     const refresh = () => {
-      for (const queryKey of [keys.agents, ["history"], keys.activity]) {
+      for (const queryKey of [keys.agents, keys.brokenAgents, ["history"], keys.activity]) {
         void client.invalidateQueries({ queryKey })
       }
       // Pieces may be missing now, so wait for the saved reply.
@@ -66,6 +66,7 @@ export function apply(client: QueryClient, update: Update) {
     )
   } else if (update.type === "agents_changed") {
     void client.invalidateQueries({ queryKey: keys.agents })
+    void client.invalidateQueries({ queryKey: keys.brokenAgents })
     void client.invalidateQueries({ queryKey: keys.activity })
   }
 

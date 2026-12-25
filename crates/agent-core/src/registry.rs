@@ -26,6 +26,7 @@ impl Registry {
     pub fn create(&self, agent: &Agent) -> Result<()> {
         self.validate(agent)?;
 
+        self.home.create()?;
         fs::create_dir_all(&self.home.agents_dir())?;
         let dir = self.home.agent_dir(&agent.name);
         std::fs::create_dir(&dir).map_err(|e| match e.kind() {
@@ -64,7 +65,21 @@ impl Registry {
         files
     }
 
+    /// Leaves out agents whose files can't be read; see [`broken`](Self::broken).
     pub fn list(&self) -> Result<Vec<Agent>> {
+        let agents = self.read_all()?.into_iter();
+        Ok(agents.filter_map(|(_, agent)| agent.ok()).collect())
+    }
+
+    /// Agents that can't be used until their files are fixed, and why.
+    pub fn broken(&self) -> Result<Vec<(String, Error)>> {
+        let agents = self.read_all()?.into_iter();
+        Ok(agents
+            .filter_map(|(name, agent)| Some((name, agent.err()?)))
+            .collect())
+    }
+
+    fn read_all(&self) -> Result<Vec<(String, Result<Agent>)>> {
         let dir = self.home.agents_dir();
         if !dir.exists() {
             return Ok(Vec::new());
@@ -75,10 +90,10 @@ impl Registry {
             if let Some(name) = name.to_str()
                 && self.home.agent_file(name).is_file()
             {
-                agents.push(self.get(name)?);
+                agents.push((name.to_owned(), self.get(name)));
             }
         }
-        agents.sort_by(|a, b| a.name.cmp(&b.name));
+        agents.sort_by(|(a, _), (b, _)| a.cmp(b));
         Ok(agents)
     }
 
@@ -139,7 +154,7 @@ impl Registry {
     }
 
     pub fn unlink_skill(&self, agent: &str, skill: &str) -> Result<Agent> {
-        self.change(agent, |agent| agent.skills.remove(skill))
+        self.revoke(agent, |agent| agent.skills.remove(skill))
     }
 
     pub fn allow_mcp(&self, agent: &str, server: &str) -> Result<Agent> {
@@ -147,7 +162,7 @@ impl Registry {
     }
 
     pub fn deny_mcp(&self, agent: &str, server: &str) -> Result<Agent> {
-        self.change(agent, |agent| agent.mcp.remove(server))
+        self.revoke(agent, |agent| agent.mcp.remove(server))
     }
 
     /// Validates the agent and brings its workspace, links and generated config up to
@@ -168,6 +183,23 @@ impl Registry {
         let mut agent = self.get(name)?;
         change(&mut agent);
         self.update(&agent)?;
+        Ok(agent)
+    }
+
+    /// Takes access away. Works even if something else the agent uses is missing; its
+    /// config is then brought up to date before its next turn.
+    pub(crate) fn revoke<T>(
+        &self,
+        name: &str,
+        change: impl FnOnce(&mut Agent) -> T,
+    ) -> Result<Agent> {
+        let mut agent = self.get(name)?;
+        change(&mut agent);
+        if self.validate(&agent).is_ok() {
+            self.save(&agent)?;
+        } else {
+            fs::write_yaml(&self.home.agent_file(name), &agent)?;
+        }
         Ok(agent)
     }
 

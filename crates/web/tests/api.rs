@@ -192,6 +192,25 @@ async fn the_library_never_reveals_secret_values(app: Application) {
 }
 
 #[laravel::test(app = hub)]
+async fn broken_files_are_named_and_the_rest_still_works(app: Application) {
+    app.post("/api/agents").json(sam()).await.assert_ok();
+    let system: Value = app.get("/api/system").await.json();
+    let home = PathBuf::from(system["home"].as_str().unwrap());
+    std::fs::create_dir(home.join("agents/bad")).unwrap();
+    std::fs::write(home.join("agents/bad/agent.yaml"), "name: [").unwrap();
+    std::fs::write(home.join("shared/mcp/bad.yaml"), "nope: 1").unwrap();
+
+    let agents: Value = app.get("/api/agents").await.json();
+    assert_eq!(agents.as_array().unwrap().len(), 1);
+    let broken: Value = app.get("/api/broken-agents").await.json();
+    assert_eq!(broken[0]["name"], "bad");
+    let library: Value = app.get("/api/library").await.json();
+    assert_eq!(library["mcp"][0]["name"], "github");
+    let problem = library["problems"][0].as_str().unwrap();
+    assert!(problem.contains("bad.yaml"), "{problem}");
+}
+
+#[laravel::test(app = hub)]
 async fn system_says_how_the_hub_runs(app: Application) {
     let system: Value = app.get("/api/system").await.json();
     assert_eq!(system["version"], env!("CARGO_PKG_VERSION"));

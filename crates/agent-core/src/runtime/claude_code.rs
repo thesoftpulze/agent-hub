@@ -9,7 +9,7 @@ use super::process::{self, shorten};
 use super::{Event, EventStream, HUB_SERVER, InfoFuture, Model, Provider, Runtime, RuntimeInfo};
 use crate::mcp::McpServer;
 use crate::store::ToolCall;
-use crate::tool_server::{COMMAND, SOCKET_VARIABLE};
+use crate::tool_server::{self, COMMAND, SOCKET_VARIABLE};
 use crate::{Agent, Error, Home, Result, fs, linker};
 
 /// The account `claude` is signed in to, usually a Claude subscription.
@@ -201,7 +201,7 @@ fn settings(home: &Home, agent: &Agent) -> Value {
 fn mcp_config(home: &Home, agent: &Agent) -> Result<Value> {
     let mut servers = Map::new();
     if agent.is_main() {
-        let program = std::env::current_exe().map_err(Error::io(Path::new("current program")))?;
+        let program = tool_server::program()?;
         let mut env = Map::new();
         env.insert(
             SOCKET_VARIABLE.into(),

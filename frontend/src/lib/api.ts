@@ -73,6 +73,7 @@ export type Library = {
     target: string
     settings: string[]
   }[]
+  problems: string[]
   skills_dir: string
   mcp_dir: string
 }
@@ -146,6 +147,8 @@ export const api = {
   signIn: (password: string) => request<void>("POST", "/session", { password }),
   signOut: () => request<void>("DELETE", "/session"),
   agents: () => request<Agent[]>("GET", "/agents"),
+  brokenAgents: () =>
+    request<{ name: string; error: string }[]>("GET", "/broken-agents"),
   agent: (name: string) => request<AgentDetails>("GET", agentPath(name)),
   createAgent: (name: string, input: AgentInput) =>
     request<AgentDetails>("POST", "/agents", { name, ...input }),

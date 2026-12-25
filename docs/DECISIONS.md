@@ -53,3 +53,6 @@
 | 49 | 2026-12-22 | Pieces of a reply travel as live-only updates; only the finished reply is saved | History stays one entry per reply, and a reload or a missed piece costs nothing because the saved reply replaces the draft |
 | 50 | 2026-12-22 | opencode keeps showing finished replies for now; live typing for it would go through `opencode acp` | `opencode run` (2.5) has no partial output. ACP is a standard protocol over stdio that sends chunks, so it fits the one-process-per-turn design better than running opencode's server |
 | 51 | 2026-12-22 | The hub polls once a second for what `agentctl` changes: new history rows, agent file times and agent locks | Keeps `agentctl` independent of the web layer and needs no new dependency; it starts with the first browser connection, so the terminal alone pays nothing |
+| 52 | 2026-12-25 | A message waits for every earlier one, from any process, and each unfinished turn holds its own file lock | Polling one lock let a later message overtake an earlier one and mark it as stopped |
+| 53 | 2026-12-25 | The data folder is only open to the user running Agent Hub, and is tightened at every start | It holds chats and keys, which other users of the same machine could read |
+| 54 | 2026-12-25 | A broken agent or MCP file is reported next to the ones that work | One typo used to hide every agent |

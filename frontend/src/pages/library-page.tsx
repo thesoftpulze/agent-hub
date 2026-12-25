@@ -98,7 +98,7 @@ function SkillDialog({ name, onClose }: { name: string; onClose: () => void }) {
 }
 
 function McpServers({ library, agents }: Props) {
-  if (library.mcp.length === 0) {
+  if (library.mcp.length === 0 && library.problems.length === 0) {
     return (
       <Notice>
         No MCP servers yet. Add a YAML file for each server to <Path>{library.mcp_dir}</Path>.
@@ -107,6 +107,11 @@ function McpServers({ library, agents }: Props) {
   }
   return (
     <ul className="flex flex-col divide-y">
+      {library.problems.map((problem) => (
+        <li key={problem} role="alert" className="py-3.5 wrap-anywhere text-destructive">
+          {problem}
+        </li>
+      ))}
       {library.mcp.map(({ name, target, settings }) => (
         <li key={name} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
           <div className="min-w-0 flex-[1_1_240px]">

@@ -13,6 +13,7 @@ export const keys = {
   history: (name: string) => ["history", name],
   draft: (name: string) => ["draft", name],
   activity: ["activity"],
+  brokenAgents: ["broken-agents"],
 }
 
 export const useSession = () =>
@@ -37,6 +38,9 @@ export function useSignOut() {
 
 export const useAgents = () =>
   useQuery({ queryKey: keys.agents, queryFn: api.agents })
+
+export const useBrokenAgents = () =>
+  useQuery({ queryKey: keys.brokenAgents, queryFn: api.brokenAgents })
 
 export const useAgent = (name: string) =>
   useQuery({ queryKey: keys.agent(name), queryFn: () => api.agent(name) })

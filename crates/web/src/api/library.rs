@@ -13,6 +13,8 @@ use super::error::shown;
 pub struct Library {
     skills: Vec<Skill>,
     mcp: Vec<Server>,
+    /// Why some MCP server files can't be used.
+    problems: Vec<String>,
     skills_dir: PathBuf,
     mcp_dir: PathBuf,
 }
@@ -48,13 +50,18 @@ impl Server {
 
 pub async fn index(hub: Inject<Supervisor>) -> laravel::Result<Json<Library>> {
     let home = hub.registry().home();
-    let servers = catalog::mcp_servers(home).map_err(shown)?;
+    let mut mcp = Vec::new();
+    let mut problems = Vec::new();
+    for (name, server) in catalog::mcp_servers(home).map_err(shown)? {
+        match server {
+            Ok(server) => mcp.push(Server::new(name, server)),
+            Err(error) => problems.push(error.to_string()),
+        }
+    }
     Ok(Json(Library {
         skills: catalog::skills(home).map_err(shown)?,
-        mcp: servers
-            .into_iter()
-            .map(|(name, server)| Server::new(name, server))
-            .collect(),
+        mcp,
+        problems,
         skills_dir: home.skills_dir(),
         mcp_dir: home.mcp_dir(),
     }))

@@ -4,12 +4,37 @@ use std::time::Duration;
 use rustix::process::{Pid, Signal, kill_process};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 use super::{Event, EventStream};
 use crate::{Error, Result};
 
 const STOP_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long output may stay quiet after the runtime has exited. Something it left running
+/// can keep the output open forever.
+const LAST_OUTPUT: Duration = Duration::from_millis(500);
+
+/// Asks the runtime to stop if the hub exits in the middle of a turn, so it can also stop
+/// the commands it started.
+struct Running(Child);
+
+impl Running {
+    fn ask_to_stop(&self) {
+        let pid = self
+            .0
+            .id()
+            .and_then(|id| Pid::from_raw(id.try_into().ok()?));
+        if let Some(pid) = pid {
+            let _ = kill_process(pid, Signal::TERM);
+        }
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.ask_to_stop();
+    }
+}
 
 /// Runs one turn: passes `message` on stdin and turns each line of output into events.
 pub fn run(
@@ -18,13 +43,13 @@ pub fn run(
     parse: impl FnMut(&str) -> Vec<Event> + Send + 'static,
 ) -> Result<EventStream> {
     let program = program(&command);
-    let mut child = command
+    let child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
         .spawn()
         .map_err(start_error(&command))?;
+    let mut child = Running(child);
 
     let (events, stream) = mpsc::channel(64);
     // A closed stream only ends once this is used or dropped, so after the process.
@@ -38,7 +63,7 @@ pub fn run(
                 stop(&mut child).await;
                 drop(ending);
             }
-            last = follow(&mut child, &program, &message, parse, &events) => {
+            last = follow(&mut child.0, &program, &message, parse, &events) => {
                 ending.send(last);
             }
         }
@@ -67,17 +92,20 @@ fn start_error(command: &Command) -> impl FnOnce(std::io::Error) -> Error + use<
 }
 
 /// Killing a runtime outright would leave the commands it started running.
-async fn stop(child: &mut Child) {
-    let pid = child.id().and_then(|id| Pid::from_raw(id.try_into().ok()?));
-    if let Some(pid) = pid {
-        let _ = kill_process(pid, Signal::TERM);
-    }
-    if tokio::time::timeout(STOP_TIMEOUT, child.wait())
+async fn stop(child: &mut Running) {
+    child.ask_to_stop();
+    if tokio::time::timeout(STOP_TIMEOUT, child.0.wait())
         .await
         .is_err()
     {
-        let _ = child.kill().await;
+        let _ = child.0.kill().await;
     }
+}
+
+/// Resolves once the runtime has exited and `LAST_OUTPUT` has passed since this was called.
+async fn quiet_after_exit(mut exited: watch::Receiver<bool>) {
+    let _ = exited.wait_for(|exited| *exited).await;
+    tokio::time::sleep(LAST_OUTPUT).await;
 }
 
 async fn follow(
@@ -93,19 +121,39 @@ async fn follow(
         unreachable!("all three streams are piped");
     };
 
-    let input = async move {
+    let (exit, exited) = watch::channel(false);
+    let status = async {
+        let status = child.wait().await;
+        let _ = exit.send(true);
+        status
+    };
+    let input = async {
         // Fails only if the runtime exits early, which is reported through its exit status.
-        let _ = stdin.write_all(message.as_bytes()).await;
+        tokio::select! {
+            _ = stdin.write_all(message.as_bytes()) => {}
+            () = quiet_after_exit(exited.clone()) => {}
+        }
+        drop(stdin);
     };
     let diagnostics = async {
         let mut bytes = Vec::new();
-        let _ = stderr.read_to_end(&mut bytes).await;
+        loop {
+            tokio::select! {
+                read = stderr.read_buf(&mut bytes) => if !matches!(read, Ok(1..)) { break },
+                () = quiet_after_exit(exited.clone()) => break,
+            }
+        }
         String::from_utf8_lossy(&bytes).trim().to_owned()
     };
     let output = async {
         let mut lines = BufReader::new(stdout).lines();
         let mut failure = None;
-        while let Ok(Some(line)) = lines.next_line().await {
+        loop {
+            let line = tokio::select! {
+                line = lines.next_line() => line,
+                () = quiet_after_exit(exited.clone()) => break,
+            };
+            let Ok(Some(line)) = line else { break };
             for event in parse(&line) {
                 if let Event::Error(message) = event {
                     failure = Some(message);
@@ -117,8 +165,8 @@ async fn follow(
         failure
     };
 
-    let ((), diagnostics, failure) = tokio::join!(input, diagnostics, output);
-    match (child.wait().await, failure) {
+    let (status, (), diagnostics, failure) = tokio::join!(status, input, diagnostics, output);
+    match (status, failure) {
         (_, Some(message)) => Event::Error(message),
         (Ok(status), None) if status.success() => Event::Done,
         (Ok(status), None) if diagnostics.is_empty() => {

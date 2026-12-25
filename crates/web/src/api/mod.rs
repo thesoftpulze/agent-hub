@@ -23,6 +23,7 @@ pub fn routes(route: &mut Router) {
 fn private(route: &mut Router) {
     route.get("/agents", agents::index);
     route.post("/agents", agents::store);
+    route.get("/broken-agents", agents::broken);
     route.get("/agents/{name}", agents::show);
     route.put("/agents/{name}", agents::update);
     route.delete("/agents/{name}", agents::destroy);

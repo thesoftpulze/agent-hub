@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::ErrorKind;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
 use serde::Serialize;
@@ -10,6 +10,20 @@ use crate::{Error, Result};
 
 pub fn create_dir_all(path: &Path) -> Result<()> {
     fs::create_dir_all(path).map_err(Error::io(path))
+}
+
+/// Creates the folder if needed and keeps other users of this machine out of it. A folder
+/// that belongs to someone else is used as it is.
+pub fn create_private_dir(path: &Path) -> Result<()> {
+    create_dir_all(path)?;
+    let mode = path.metadata().map_err(Error::io(path))?.permissions();
+    if mode.mode() & 0o077 == 0 {
+        return Ok(());
+    }
+    match fs::set_permissions(path, fs::Permissions::from_mode(0o700)) {
+        Err(error) if error.kind() != ErrorKind::PermissionDenied => Err(Error::io(path)(error)),
+        _ => Ok(()),
+    }
 }
 
 pub fn read_yaml<T: DeserializeOwned>(path: &Path) -> Result<T> {
