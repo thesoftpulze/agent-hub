@@ -2,9 +2,10 @@ import { Button } from "@/components/ui/button"
 import type { Ask } from "@/lib/api"
 import { useAnswer } from "@/lib/queries"
 
-export type QuestionState = "waiting" | "confirmed" | "declined" | "unanswered"
+export type QuestionState = "waiting" | "elsewhere" | "confirmed" | "declined" | "unanswered"
 
 const outcomes = {
+  elsewhere: "Answer this in the terminal where you asked",
   confirmed: "Confirmed",
   declined: "Declined",
   unanswered: "Not answered, so nothing was changed",

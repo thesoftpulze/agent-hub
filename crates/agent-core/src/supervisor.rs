@@ -61,6 +61,8 @@ pub enum Status {
     #[default]
     Idle,
     Busy,
+    /// Another process is running a turn. Only that process can stop it or answer its questions.
+    Elsewhere,
     /// The last turn failed. The agent still accepts messages.
     Error,
     /// Refuses messages until started again.
@@ -146,14 +148,14 @@ impl Supervisor {
         self.shared.updates.subscribe()
     }
 
-    /// Busy also covers a turn that another process, such as `agentctl`, is running, once
+    /// Notices a turn that another process, such as `agentctl`, is running, once
     /// [`watch_other_processes`](Self::watch_other_processes) has started.
     pub fn status(&self, agent: &str) -> Status {
         if !self.shared.is_working(agent)
             && self.shared.watching.load(Ordering::Relaxed)
             && AgentLock::is_held(self.shared.registry.home(), agent)
         {
-            Status::Busy
+            Status::Elsewhere
         } else {
             self.shared.own_status(agent)
         }
@@ -221,7 +223,7 @@ impl Supervisor {
             current.notify_one();
             return Ok(());
         }
-        if self.status(agent) == Status::Busy {
+        if self.status(agent) == Status::Elsewhere {
             return Err(Error::BusyElsewhere(agent.to_owned()));
         }
         Ok(())
@@ -556,7 +558,7 @@ async fn watch(
             }
             let held = AgentLock::is_held(shared.registry.home(), agent);
             let status = match (held, busy_elsewhere.contains(agent)) {
-                (true, false) => Status::Busy,
+                (true, false) => Status::Elsewhere,
                 (false, true) => shared.own_status(agent),
                 _ => continue,
             };

@@ -56,3 +56,4 @@
 | 52 | 2026-12-25 | A message waits for every earlier one, from any process, and each unfinished turn holds its own file lock | Polling one lock let a later message overtake an earlier one and mark it as stopped |
 | 53 | 2026-12-25 | The data folder is only open to the user running Agent Hub, and is tightened at every start | It holds chats and keys, which other users of the same machine could read |
 | 54 | 2026-12-25 | A broken agent or MCP file is reported next to the ones that work | One typo used to hide every agent |
+| 55 | 2026-12-25 | An agent working in a terminal has its own status, without Stop or Confirm in the browser | Only the process that runs a turn can stop it or take an answer, so those buttons could only fail |
