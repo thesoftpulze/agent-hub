@@ -59,7 +59,7 @@ export type Update =
   | ({ type: "entry" } & Entry)
   | { type: "status"; agent: string; status: Status }
   | { type: "turn_ended"; agent: string; turn: number }
-  | { type: "delta"; agent: string; turn: number; text: string }
+  | { type: "delta"; agent: string; turn: number; text: string; first: boolean }
   | { type: "agents_changed" }
 
 /** The part of a reply written so far; the saved reply replaces it. */

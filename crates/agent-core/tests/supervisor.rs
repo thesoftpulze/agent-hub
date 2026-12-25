@@ -311,15 +311,16 @@ async fn pieces_of_a_reply_are_shown_live_but_only_the_reply_is_saved() {
                 agent,
                 turn: of,
                 text,
+                first,
             } => {
                 assert_eq!((agent.as_str(), of), ("cleo", turn));
-                pieces.push(text);
+                pieces.push((text, first));
             }
             Update::TurnEnded { turn: ended, .. } if ended == turn => break,
             _ => {}
         }
     }
-    assert_eq!(pieces, ["Hel", "lo"]);
+    assert_eq!(pieces, [("Hel".into(), true), ("lo".into(), false)]);
     let saved = turn_contents(&supervisor.store().history("cleo", 100).unwrap(), turn);
     assert_eq!(
         saved,
