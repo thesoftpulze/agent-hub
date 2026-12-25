@@ -28,6 +28,7 @@ jobs:
             site/pnpm-lock.yaml
       - run: pnpm --dir frontend install --frozen-lockfile
       - run: pnpm --dir frontend check
+      - run: pnpm --dir frontend test
       - run: pnpm --dir frontend build
       - run: pnpm --dir site install --frozen-lockfile
       - run: pnpm --dir site build
@@ -35,6 +36,14 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo build --workspace --locked
       - run: cargo test --workspace --locked
+      - run: pnpm --dir frontend exec playwright install --with-deps chromium
+      - run: pnpm --dir frontend test:browser
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore
 
   image:
     uses: ./.github/workflows/image.yml
