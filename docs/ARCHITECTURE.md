@@ -91,8 +91,8 @@ Implementations: `opencode`, `claude-code`, later `codex`. Both start one CLI pr
 
 ### Supervisor
 - One queue per agent: agents run in parallel, each agent handles its own messages in order.
-- A lock file per agent keeps that order across processes, for example the hub and `agentctl`.
-- Tracks status: `idle`, `busy`, `error` (last turn failed, still accepts messages), `stopped`. Status is kept in memory, so a restart clears it. An agent whose lock another process holds shows as `busy`.
+- A lock file per agent keeps that order across processes, for example the hub and `agentctl`. Each unfinished turn also has a locked file in `agents/<name>/turns/`, so a waiting message is not mistaken for one whose process was killed.
+- Tracks status: `idle`, `busy`, `elsewhere`, `error` (last turn failed, still accepts messages), `stopped`. Status is kept in memory, so a restart clears it. `elsewhere` means another process holds the agent's lock.
 - Cancel ends the current turn; stop also drops queued messages and refuses new ones until started again. A turn that another process runs can only be cancelled there.
 - A turn runs to its end even if nobody is watching. Watchers subscribe to live updates, which carry the same entries that are saved to history, plus pieces of a reply while it is written. Those pieces are never saved: the finished reply replaces them.
 
@@ -109,6 +109,7 @@ A thin layer over `agent-core`; it holds no agent logic.
 |---|---|
 | `GET, POST, DELETE /api/session` | Sign-in status, sign in, sign out; the only routes open without a session |
 | `GET, POST /api/agents`, `GET, PUT, DELETE /api/agents/{name}` | Manage agents |
+| `GET /api/broken-agents` | Agents whose files can't be read, and why |
 | `GET /api/agents/{name}/history`, `POST .../messages` | Read a chat, send a message |
 | `POST /api/agents/{name}/cancel`, `.../restart`, `.../new-session` | Control an agent |
 | `PUT, DELETE /api/agents/{name}/skills/{skill}`, `.../mcp/{server}` | Grant or remove access |
@@ -161,4 +162,5 @@ agentctl history <agent> [--limit <n>]
 - Each agent works inside its own workspace, and its runtime config only contains the skills and MCP servers it was given. This is not a sandbox: file tools are kept inside the workspace, but an agent with a shell can still read and write anything the user running Agent Hub can.
 - The main agent's confirmations cover what it does itself. It can also message agents that have a shell, and those can run `agentctl` or call the API like any program of yours. Give a shell-capable agent only work you would trust it with.
 - In Docker the hub runs as a normal user without extra privileges, so agents can reach the container's files and the network, but not the rest of the VPS. They can still read everything in the container, including runtime logins, `.env` values and the sign-in files.
+- Only the user running Agent Hub can open the data folder, which holds chats and generated config with MCP keys.
 - Provider credentials stay in each runtime's own credential store; Agent Hub does not store API keys in agent files.

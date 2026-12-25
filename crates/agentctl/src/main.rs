@@ -79,7 +79,11 @@ fn create(registry: &Registry, args: CreateAgent) -> Result<()> {
 
 fn list(registry: &Registry) -> Result<()> {
     let agents = registry.list()?;
-    if agents.is_empty() {
+    let broken = registry.broken()?;
+    for (name, error) in &broken {
+        eprintln!("{name} can't be used: {error}");
+    }
+    if agents.is_empty() && broken.is_empty() {
         println!(
             "No agents yet. Create one with: agentctl agent create <name> --role <role> --model <model>"
         );

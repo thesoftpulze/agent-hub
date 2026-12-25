@@ -1,4 +1,8 @@
-export type Status = "idle" | "busy" | "error" | "stopped"
+/** `elsewhere`: working on a turn that was started in a terminal. */
+export type Status = "idle" | "busy" | "elsewhere" | "error" | "stopped"
+
+export const isWorking = (status: Status) =>
+  status === "busy" || status === "elsewhere"
 
 export const colors = ["sky", "coral", "lilac", "moss", "rose", "mint"] as const
 export type Color = (typeof colors)[number]
@@ -73,6 +77,7 @@ export type Library = {
     target: string
     settings: string[]
   }[]
+  problems: string[]
   skills_dir: string
   mcp_dir: string
 }
@@ -146,6 +151,8 @@ export const api = {
   signIn: (password: string) => request<void>("POST", "/session", { password }),
   signOut: () => request<void>("DELETE", "/session"),
   agents: () => request<Agent[]>("GET", "/agents"),
+  brokenAgents: () =>
+    request<{ name: string; error: string }[]>("GET", "/broken-agents"),
   agent: (name: string) => request<AgentDetails>("GET", agentPath(name)),
   createAgent: (name: string, input: AgentInput) =>
     request<AgentDetails>("POST", "/agents", { name, ...input }),

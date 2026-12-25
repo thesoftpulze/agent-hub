@@ -8,7 +8,7 @@ use super::process::{self, shorten};
 use super::{Event, EventStream, HUB_SERVER, InfoFuture, Model, Runtime, RuntimeInfo};
 use crate::mcp::McpServer;
 use crate::store::ToolCall;
-use crate::tool_server::{COMMAND, SOCKET_VARIABLE};
+use crate::tool_server::{self, COMMAND, SOCKET_VARIABLE};
 use crate::{Agent, Error, Home, Result, fs, linker};
 
 pub struct OpenCode {
@@ -148,7 +148,7 @@ fn config(home: &Home, agent: &Agent) -> Result<Value> {
 
 /// Only the hub's tools: no shell, files, web or subagents.
 fn main_config() -> Result<Value> {
-    let program = std::env::current_exe().map_err(Error::io(Path::new("current program")))?;
+    let program = tool_server::program()?;
     let mut environment = Map::new();
     environment.insert(
         SOCKET_VARIABLE.into(),

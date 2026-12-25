@@ -263,3 +263,40 @@ async fn info_lists_the_signed_in_account() {
         .filter(|model| model.provider == "claude");
     assert!(models.map(|model| &model.name).any(|name| name == "opus"));
 }
+
+#[tokio::test]
+async fn a_command_left_running_does_not_keep_the_turn_open() {
+    let hub = Hub::new();
+    let agent = hub.agent("sam");
+    hub.create(&agent);
+    let turn = collect(hub.send(&agent, "background", None));
+    let events = tokio::time::timeout(Duration::from_secs(3), turn)
+        .await
+        .expect("the turn ends with the runtime");
+    assert_eq!(events.last(), Some(&Event::Done));
+    assert!(events.iter().any(|event| matches!(event, Event::Text(_))));
+}
+
+#[test]
+fn a_hub_that_exits_asks_the_runtime_to_stop() {
+    let hub = Hub::new();
+    let agent = hub.agent("sam");
+    hub.create(&agent);
+    let workspace = agent.workspace_dir(&hub.home);
+    let wait_for = |file: &str| {
+        let found = (0..200).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            workspace.join(file).exists()
+        });
+        assert!(found, "{file}");
+    };
+    let program = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let _events = program.block_on(async { hub.send(&agent, "hang", None) });
+    wait_for("pid");
+    drop(program);
+    wait_for("stopped");
+}

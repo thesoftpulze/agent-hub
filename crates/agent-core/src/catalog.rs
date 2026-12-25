@@ -30,7 +30,7 @@ pub fn skills(home: &Home) -> Result<Vec<Skill>> {
         if linker::check_skill(home, name).is_ok() {
             skills.push(Skill {
                 name: name.to_owned(),
-                description: description(&skill_text(home, name)?),
+                description: description(&skill_text(home, name).unwrap_or_default()),
             });
         }
     }
@@ -45,7 +45,8 @@ pub fn skill_text(home: &Home, name: &str) -> Result<String> {
     std::fs::read_to_string(&path).map_err(Error::io(&path))
 }
 
-pub fn mcp_servers(home: &Home) -> Result<Vec<(String, McpServer)>> {
+/// Every server file, including those that can't be read.
+pub fn mcp_servers(home: &Home) -> Result<Vec<(String, Result<McpServer>)>> {
     let mut servers = Vec::new();
     for path in files_in(&home.mcp_dir())? {
         if path
@@ -54,7 +55,7 @@ pub fn mcp_servers(home: &Home) -> Result<Vec<(String, McpServer)>> {
             && let Some(name) = path.file_stem().and_then(|name| name.to_str())
             && validate_name(name).is_ok()
         {
-            servers.push((name.to_owned(), McpServer::load(home, name)?));
+            servers.push((name.to_owned(), McpServer::load(home, name)));
         }
     }
     servers.sort_by(|(a, _), (b, _)| a.cmp(b));

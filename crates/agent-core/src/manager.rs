@@ -276,7 +276,7 @@ impl Tools {
         let home = self.registry().home();
         let mcp: Vec<_> = catalog::mcp_servers(home)?
             .into_iter()
-            .map(|(name, _)| name)
+            .filter_map(|(name, server)| server.is_ok().then_some(name))
             .collect();
         Ok(json!({ "skills": catalog::skills(home)?, "mcp": mcp }).to_string())
     }
@@ -404,7 +404,7 @@ impl Tools {
         if access.is_empty() {
             return Err(Error::Tool("name a skill or MCP server to remove".into()));
         }
-        self.registry().change(&name, |agent| {
+        self.registry().revoke(&name, |agent| {
             agent.skills.retain(|skill| !input.skills.contains(skill));
             agent.mcp.retain(|server| !input.mcp.contains(server));
         })?;

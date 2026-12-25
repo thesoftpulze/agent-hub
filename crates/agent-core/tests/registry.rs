@@ -263,3 +263,51 @@ fn the_catalog_lists_shared_skills_and_servers() {
     let names: Vec<_> = servers.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["docs", "github"]);
 }
+
+#[test]
+fn one_broken_file_does_not_hide_the_rest() {
+    let hub = Hub::new();
+    hub.registry.create(&agent("sam")).unwrap();
+    fs::create_dir_all(hub.path("agents/bad")).unwrap();
+    hub.write("agents/bad/agent.yaml", "name: [");
+    hub.write("shared/mcp/bad.yaml", "nope: 1");
+
+    assert_eq!(hub.registry.list().unwrap(), [agent("sam")]);
+    let broken = hub.registry.broken().unwrap();
+    assert_eq!(broken.len(), 1);
+    assert_eq!(broken[0].0, "bad");
+
+    let servers = catalog::mcp_servers(hub.registry.home()).unwrap();
+    let usable: Vec<_> = servers
+        .iter()
+        .map(|(name, server)| (name.as_str(), server.is_ok()))
+        .collect();
+    assert_eq!(usable, [("bad", false), ("docs", true), ("github", true)]);
+}
+
+#[test]
+fn missing_skills_can_be_taken_away_one_at_a_time() {
+    let hub = Hub::new();
+    let mut sam = agent("sam");
+    sam.skills = ["deploy".to_owned(), "pdf-tools".to_owned()].into();
+    hub.registry.create(&sam).unwrap();
+    fs::remove_dir_all(hub.path("shared/skills")).unwrap();
+
+    hub.registry.unlink_skill("sam", "deploy").unwrap();
+    assert_eq!(
+        hub.registry.get("sam").unwrap().skills,
+        ["pdf-tools".to_owned()].into()
+    );
+    hub.registry.unlink_skill("sam", "pdf-tools").unwrap();
+    assert!(hub.linked_skills("sam").is_empty());
+}
+
+#[test]
+fn other_users_cannot_open_the_data_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let hub = Hub::new();
+    let mode = || hub.root.path().metadata().unwrap().permissions().mode() & 0o777;
+    fs::set_permissions(hub.root.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    agent_core::Store::open(hub.registry.home()).unwrap();
+    assert_eq!(mode(), 0o700);
+}

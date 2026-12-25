@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tokio::sync::{Notify, broadcast, oneshot};
 
-use crate::lock::AgentLock;
+use crate::lock::{AgentLock, TurnClaim};
 use crate::manager::Tools;
 use crate::registry::Fingerprint;
 use crate::runtime::{self, Event, EventStream, InfoFuture, Runtime, RuntimeInfo};
@@ -46,6 +46,7 @@ struct Job {
     turn: i64,
     message: String,
     cancel: Arc<Notify>,
+    _claim: TurnClaim,
 }
 
 struct Question {
@@ -60,6 +61,8 @@ pub enum Status {
     #[default]
     Idle,
     Busy,
+    /// Another process is running a turn. Only that process can stop it or answer its questions.
+    Elsewhere,
     /// The last turn failed. The agent still accepts messages.
     Error,
     /// Refuses messages until started again.
@@ -145,14 +148,14 @@ impl Supervisor {
         self.shared.updates.subscribe()
     }
 
-    /// Busy also covers a turn that another process, such as `agentctl`, is running, once
+    /// Notices a turn that another process, such as `agentctl`, is running, once
     /// [`watch_other_processes`](Self::watch_other_processes) has started.
     pub fn status(&self, agent: &str) -> Status {
         if !self.shared.is_working(agent)
             && self.shared.watching.load(Ordering::Relaxed)
             && AgentLock::is_held(self.shared.registry.home(), agent)
         {
-            Status::Busy
+            Status::Elsewhere
         } else {
             self.shared.own_status(agent)
         }
@@ -189,13 +192,18 @@ impl Supervisor {
         if worker.status == Status::Stopped {
             return Err(Error::AgentStopped(agent.to_owned()));
         }
-        let entry = self.shared.store.start_turn(agent, &content)?;
+        let home = self.shared.registry.home();
+        let (entry, claim) = self
+            .shared
+            .store
+            .start_turn(agent, &content, |turn| TurnClaim::new(home, agent, turn))?;
         let turn = entry.turn;
         self.shared.publish(Update::Entry(entry));
         let job = Job {
             turn,
             message: message.to_owned(),
             cancel: Arc::default(),
+            _claim: claim,
         };
         if worker.current.is_some() {
             worker.queue.push_back(job);
@@ -215,7 +223,7 @@ impl Supervisor {
             current.notify_one();
             return Ok(());
         }
-        if self.status(agent) == Status::Busy {
+        if self.status(agent) == Status::Elsewhere {
             return Err(Error::BusyElsewhere(agent.to_owned()));
         }
         Ok(())
@@ -417,21 +425,40 @@ impl Shared {
         job
     }
 
-    /// A turn has no ending if the process running it was killed.
-    fn close_abandoned_turns(&self, agent: &str, before: i64) -> Result<()> {
-        for turn in self.store.unfinished_turns(agent, before)? {
-            self.record(agent, turn, Content::Stopped)?;
+    /// Waits until the agent is free and every earlier message, from any process, is done.
+    async fn wait_for_turn(&self, agent: &str, turn: i64) -> Result<AgentLock> {
+        loop {
+            let lock = AgentLock::acquire(self.registry.home(), agent).await?;
+            if !self.close_abandoned_turns(agent, turn)? {
+                return Ok(lock);
+            }
+            drop(lock);
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        Ok(())
+    }
+
+    /// A turn has no ending if the process running it was killed. Returns whether another
+    /// process still has an earlier turn to run.
+    fn close_abandoned_turns(&self, agent: &str, before: i64) -> Result<bool> {
+        let home = self.registry.home();
+        let mut waiting = false;
+        for turn in self.store.unfinished_turns(agent, before)? {
+            if TurnClaim::is_held(home, agent, turn) {
+                waiting = true;
+            } else {
+                self.record(agent, turn, Content::Stopped)?;
+                TurnClaim::forget(home, agent, turn);
+            }
+        }
+        Ok(waiting)
     }
 
     async fn run_turn(self: &Arc<Self>, agent: &str, job: &Job) -> Result<()> {
         let _lock = tokio::select! {
             () = job.cancel.notified() => return self.record(agent, job.turn, Content::Stopped),
-            lock = AgentLock::acquire(self.registry.home(), agent) => lock?,
+            lock = self.wait_for_turn(agent, job.turn) => lock?,
         };
         let agent = self.registry.get(agent)?;
-        self.close_abandoned_turns(&agent.name, job.turn)?;
         self.registry.sync(&agent)?;
 
         let session = self.store.session(&agent.name, agent.runtime)?;
@@ -531,7 +558,7 @@ async fn watch(
             }
             let held = AgentLock::is_held(shared.registry.home(), agent);
             let status = match (held, busy_elsewhere.contains(agent)) {
-                (true, false) => Status::Busy,
+                (true, false) => Status::Elsewhere,
                 (false, true) => shared.own_status(agent),
                 _ => continue,
             };

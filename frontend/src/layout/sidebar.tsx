@@ -3,9 +3,9 @@ import { PlusIcon, SearchIcon } from "lucide-react"
 import { Link, NavLink } from "react-router"
 import { Avatar } from "@/agents/avatar"
 import { Button } from "@/components/ui/button"
-import { mainAgent, type Agent, type Entry } from "@/lib/api"
+import { isWorking, mainAgent, type Agent, type Entry } from "@/lib/api"
 import { isEnding, toolLabel } from "@/lib/format"
-import { useActivity, useAgents } from "@/lib/queries"
+import { useActivity, useAgents, useBrokenAgents } from "@/lib/queries"
 
 const itemClass =
   "flex w-full items-center gap-2.5 rounded-xl px-2 text-left hover:bg-selected focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-selected"
@@ -13,6 +13,7 @@ const itemClass =
 export function Sidebar({ onSearch }: { onSearch: () => void }) {
   const agents = useAgents()
   const activity = useActivity()
+  const broken = useBrokenAgents()
   const main = agents.data?.find(({ name }) => name === mainAgent)
   const others = agents.data?.filter(({ name }) => name !== mainAgent)
   return (
@@ -59,7 +60,13 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
             {agents.error.message}
           </p>
         )}
-        {others?.length === 0 && (
+        {broken.data?.map(({ name, error }) => (
+          <p key={name} role="alert" className="px-2 py-1.5 text-[13px]">
+            <span className="block font-semibold">{name}</span>
+            <span className="line-clamp-8 wrap-anywhere text-destructive" title={error}>{error}</span>
+          </p>
+        ))}
+        {others?.length === 0 && !broken.data?.length && (
           <p className="px-2 text-[13px] text-muted-foreground">No agents yet.</p>
         )}
       </div>
@@ -96,9 +103,11 @@ function PageLink({ to, children }: { to: string; children: ReactNode }) {
 
 /** What the agent is doing now, or its role when it is idle. */
 function currentLine(agent: Agent, activity: Entry[] = []) {
-  if (agent.status !== "busy") return agent.role
+  if (!isWorking(agent.status)) return agent.role
   const entries = activity.filter((entry) => entry.agent === agent.name)
-  if (isWaiting(entries)) return "Waiting for your answer"
+  if (isWaiting(entries)) {
+    return agent.status === "busy" ? "Waiting for your answer" : "Waiting in a terminal"
+  }
   const latest = entries.find(({ kind }) => kind !== "user" && kind !== "main")
   return latest?.kind === "tool" ? toolLabel(latest.body) : "Working…"
 }

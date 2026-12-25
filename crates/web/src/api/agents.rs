@@ -102,6 +102,25 @@ pub async fn index(hub: Hub) -> laravel::Result<Json<Vec<AgentSummary>>> {
     ))
 }
 
+#[derive(Serialize)]
+pub struct Broken {
+    name: String,
+    error: String,
+}
+
+/// Agents whose files have to be fixed before they can be used.
+pub async fn broken(hub: Hub) -> laravel::Result<Json<Vec<Broken>>> {
+    let agents = hub.registry().broken().map_err(shown)?.into_iter();
+    Ok(Json(
+        agents
+            .map(|(name, error)| Broken {
+                name,
+                error: error.to_string(),
+            })
+            .collect(),
+    ))
+}
+
 pub async fn show(hub: Hub, Params(name): Params<String>) -> laravel::Result<Json<AgentDetails>> {
     details(&hub, &name)
 }

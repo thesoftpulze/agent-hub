@@ -364,8 +364,8 @@ async fn an_agent_busy_in_another_process_shows_as_busy_until_it_stops() {
 
     let other = hub.supervisor();
     other.send("sam", "hang").unwrap();
-    wait_for_status(&mut updates, Status::Busy).await;
-    assert_eq!(watcher.status("sam"), Status::Busy);
+    wait_for_status(&mut updates, Status::Elsewhere).await;
+    assert_eq!(watcher.status("sam"), Status::Elsewhere);
     assert!(matches!(
         watcher.cancel("sam"),
         Err(Error::BusyElsewhere(_))
@@ -405,4 +405,31 @@ async fn the_hub_does_not_repeat_its_own_entries() {
         }
     }
     assert!(ids.is_empty(), "sent again: {ids:?}");
+}
+
+#[tokio::test]
+async fn messages_from_several_processes_run_in_the_order_they_were_sent() {
+    let hub = Hub::new(&["sam"]);
+    for round in 0..6 {
+        let (busy, hub_like, terminal) = (hub.supervisor(), hub.supervisor(), hub.supervisor());
+        busy.send("sam", "hang").unwrap();
+        let mut updates = [hub_like.subscribe(), terminal.subscribe()];
+        let first = hub_like.send("sam", "first").unwrap();
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        let second = terminal.send("sam", "second").unwrap();
+        tokio::time::sleep(Duration::from_millis(30 + round * 9)).await;
+        busy.cancel("sam").unwrap();
+        wait_for_end(&mut updates[0], first).await;
+        wait_for_end(&mut updates[1], second).await;
+
+        let history = hub_like.store().history("sam", 500).unwrap();
+        assert_eq!(turn_contents(&history, first).last(), Some(&Content::Done));
+        let ended = |turn| {
+            let entries = history.iter().filter(|entry| entry.turn == turn);
+            entries.map(|entry| entry.id).max()
+        };
+        assert!(ended(first) < ended(second));
+    }
+    let claims = hub.root.path().join("agents/sam/turns").read_dir().unwrap();
+    assert_eq!(claims.count(), 0);
 }
